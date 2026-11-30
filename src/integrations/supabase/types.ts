@@ -14,6 +14,21 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_settings: {
+        Row: {
+          id: number
+          password_hash: string
+        }
+        Insert: {
+          id?: number
+          password_hash: string
+        }
+        Update: {
+          id?: number
+          password_hash?: string
+        }
+        Relationships: []
+      }
       client_logos: {
         Row: {
           created_at: string
@@ -438,12 +453,55 @@ export type Database = {
         }
         Relationships: []
       }
+      upload_tickets: {
+        Row: {
+          expires_at: string
+          path: string
+        }
+        Insert: {
+          expires_at?: string
+          path: string
+        }
+        Update: {
+          expires_at?: string
+          path?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      _admin_guard: {
+        Args: { p_password: string; p_table: string }
+        Returns: undefined
+      }
+      admin_check: { Args: { p_password: string }; Returns: boolean }
+      admin_create_upload: {
+        Args: { p_password: string; p_path: string }
+        Returns: boolean
+      }
+      admin_delete: {
+        Args: { p_id: string; p_password: string; p_table: string }
+        Returns: boolean
+      }
+      admin_list: {
+        Args: {
+          p_asc?: boolean
+          p_filter_col?: string
+          p_filter_val?: string
+          p_order?: string
+          p_password: string
+          p_table: string
+        }
+        Returns: Json
+      }
+      admin_upsert: {
+        Args: { p_password: string; p_row: Json; p_table: string }
+        Returns: Json
+      }
+      media_upload_allowed: { Args: { p_name: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

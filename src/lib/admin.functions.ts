@@ -1,176 +1,116 @@
 import { createServerFn } from "@tanstack/react-start";
 
-const ADMIN_PASSWORD = "1234";
+// All admin actions are checked by the database itself against the stored
+// admin password, so no secret backend key is required on any host.
 
-function assertAdmin(password: string) {
-  if (password !== (process.env.ADMIN_PASSWORD || ADMIN_PASSWORD)) {
-    throw new Error("Invalid admin password");
-  }
+type Table = "projects" | "services" | "testimonials" | "contacts" | "client_logos" | "payments" | "sessions" | "referrals" | "referrers";
+
+async function db() {
+  const { getPublicDb } = await import("@/lib/public-db.server");
+  return getPublicDb();
+}
+
+function clean(message: string) {
+  return message.includes("Invalid admin password") ? "Invalid admin password" : message;
+}
+
+async function list(password: string, table: Table, order: string, asc: boolean, filterCol?: string, filterVal?: string) {
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("admin_list", {
+    p_password: password,
+    p_table: table,
+    p_order: order,
+    p_asc: asc,
+    ...(filterCol ? { p_filter_col: filterCol, p_filter_val: filterVal ?? "" } : {}),
+  });
+  if (error) throw new Error(clean(error.message));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (data ?? []) as any[];
 }
 
 export const adminLogin = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
   .handler(async ({ data }) => {
-    assertAdmin(data.password);
+    const supabase = await db();
+    const { data: ok, error } = await supabase.rpc("admin_check", { p_password: data.password });
+    if (error) throw new Error(error.message);
+    if (!ok) throw new Error("Invalid admin password");
     return { ok: true, token: "dcw-admin-" + Date.now() };
   });
-
-type Table = "projects" | "services" | "testimonials" | "contacts" | "client_logos" | "payments" | "sessions" | "referrals" | "referrers";
 
 export const adminUpsert = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; table: Table; row: Record<string, unknown> }) => d)
   .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: res, error } = await supabaseAdmin
-      .from(data.table)
-      .upsert(data.row as never)
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return res;
+    const supabase = await db();
+    const { data: res, error } = await supabase.rpc("admin_upsert", {
+      p_password: data.password,
+      p_table: data.table,
+      p_row: data.row as never,
+    });
+    if (error) throw new Error(clean(error.message));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return res as any;
   });
 
 export const adminDelete = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; table: Table; id: string }) => d)
   .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from(data.table).delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    const supabase = await db();
+    const { error } = await supabase.rpc("admin_delete", { p_password: data.password, p_table: data.table, p_id: data.id });
+    if (error) throw new Error(clean(error.message));
     return { ok: true };
   });
 
 export const adminListContacts = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("contacts")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "contacts", "created_at", false));
 
 export const adminListAllProjects = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("projects")
-      .select("*")
-      .order("sort_order", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "projects", "sort_order", true));
 
 export const adminListAllServices = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("services")
-      .select("*")
-      .order("sort_order", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "services", "sort_order", true));
 
 export const adminListAllTestimonials = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("testimonials")
-      .select("*")
-      .order("sort_order", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "testimonials", "sort_order", true));
 
 export const adminListAllClientLogos = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("client_logos")
-      .select("*")
-      .order("sort_order", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "client_logos", "sort_order", true));
 
 export const adminListAllPayments = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("payments")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "payments", "created_at", false));
 
 export const adminListSessions = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; payment_id: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("sessions")
-      .select("*")
-      .eq("payment_id", data.payment_id)
-      .order("scheduled_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
+  .handler(async ({ data }) => list(data.password, "sessions", "scheduled_at", true, "payment_id", data.payment_id));
+
+export const adminListReferrers = createServerFn({ method: "POST" })
+  .inputValidator((d: { password: string }) => d)
+  .handler(async ({ data }) => list(data.password, "referrers", "created_at", false));
+
+export const adminListReferrals = createServerFn({ method: "POST" })
+  .inputValidator((d: { password: string }) => d)
+  .handler(async ({ data }) => list(data.password, "referrals", "created_at", false));
 
 export const adminUploadFile = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; filename: string; contentType: string; dataBase64: string }) => d)
   .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const binary = Uint8Array.from(atob(data.dataBase64), (c) => c.charCodeAt(0));
-    const ext = (data.filename.split(".").pop() || "bin").toLowerCase();
+    const supabase = await db();
+    const ext = (data.filename.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
     const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await supabaseAdmin.storage.from("media").upload(path, binary, {
+    const { error: te } = await supabase.rpc("admin_create_upload", { p_password: data.password, p_path: path });
+    if (te) throw new Error(clean(te.message));
+    const binary = Uint8Array.from(atob(data.dataBase64), (c) => c.charCodeAt(0));
+    const { error } = await supabase.storage.from("media").upload(path, binary, {
       contentType: data.contentType || "application/octet-stream",
       upsert: false,
     });
     if (error) throw new Error(error.message);
-    const { data: pub } = supabaseAdmin.storage.from("media").getPublicUrl(path);
+    const { data: pub } = supabase.storage.from("media").getPublicUrl(path);
     return { url: pub.publicUrl, path };
-  });
-export const adminListReferrers = createServerFn({ method: "POST" })
-  .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("referrers")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return rows;
-  });
-
-export const adminListReferrals = createServerFn({ method: "POST" })
-  .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => {
-    assertAdmin(data.password);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("referrals")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return rows;
   });

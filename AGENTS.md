@@ -1,0 +1,1 @@
+- Admin actions go through password-checked SECURITY DEFINER database functions (admin_list/admin_upsert/admin_delete/admin_create_upload) called with the publishable key via src/lib/public-db.server.ts — so the app runs on any host (e.g. self-hosted Cloudflare) without the service-role key.
