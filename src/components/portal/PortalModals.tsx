@@ -12,7 +12,6 @@ import {
   Loader2,
   MessageCircle,
   QrCode,
-  Smartphone,
   Tag,
   X,
 } from "lucide-react";
@@ -423,13 +422,6 @@ export function QRModal({
                     )}
                   </button>
                 </div>
-
-                <a
-                  href={upiUrl}
-                  className="mt-3 flex sm:hidden h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-medium text-white"
-                >
-                  <Smartphone className="w-4 h-4" /> Open UPI app
-                </a>
               </>
             ) : (
               <div className="text-center text-sm text-slate-500 py-6">
