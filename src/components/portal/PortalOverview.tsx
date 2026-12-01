@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { validateDiscountCode, type AppliedDiscount } from "@/lib/discount.functions";
+import type { PaymentProof } from "@/lib/portal-meta";
+import { findLatestProofForInstallment } from "./use-client-payment-proofs";
 import { formatINR, type Installment } from "./portal-types";
 
 export function PaymentSummaryCard({
@@ -95,9 +97,8 @@ export function PaymentSummaryCard({
         </div>
         <div className="h-2 rounded-full bg-blue-50 overflow-hidden border border-blue-100">
           <div
-            className={`h-full rounded-full transition-all ${
-              progressPct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
-            }`}
+            className={`h-full rounded-full transition-all ${progressPct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
+              }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -135,16 +136,20 @@ export function PaymentSummaryCard({
 
 export function PaymentScheduleCard({
   installments,
+  proofs = [],
   paymentLocked,
   onPayInstallment,
   onUploadProof,
 }: {
   installments: Installment[];
+  proofs?: PaymentProof[];
   paymentLocked: boolean;
   onPayInstallment: (inst: Installment) => void;
   onUploadProof?: (inst: Installment) => void;
 }) {
-  const paidCount = installments.filter((i) => i.paid).length;
+  const isInstPaid = (inst: Installment) =>
+    !!inst.paid || findLatestProofForInstallment(proofs, inst)?.status === "verified";
+  const paidCount = installments.filter(isInstPaid).length;
   const sumAmount = installments.reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
   return (
@@ -172,14 +177,22 @@ export function PaymentScheduleCard({
           <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 gap-0.5 p-0.5">
             {installments.map((inst, i) => {
               const pct = Math.max(8, ((Number(inst.amount) || 0) / sumAmount) * 100);
-              const paid = !!inst.paid;
+              const latestProof = findLatestProofForInstallment(proofs, inst);
+              const paid = !!inst.paid || latestProof?.status === "verified";
+              const verifying = !paid && latestProof?.status === "pending";
               return (
                 <div
                   key={inst.id || i}
-                  title={`${inst.label} — ${formatINR(Number(inst.amount) || 0)} (${paid ? "Paid" : "Due"})`}
+                  title={`${inst.label} — ${formatINR(Number(inst.amount) || 0)} (${paid ? "Paid" : verifying ? "Verification in Progress" : "Due"})`}
                   style={{ width: `${pct}%` }}
                   className={`h-full rounded-full transition-all ${
-                    paid ? "bg-emerald-500" : paymentLocked ? "bg-amber-300" : "bg-blue-500/75"
+                    paid
+                      ? "bg-emerald-500"
+                      : verifying
+                        ? "bg-amber-400"
+                        : paymentLocked
+                          ? "bg-amber-300"
+                          : "bg-blue-500/75"
                   }`}
                 />
               );
@@ -195,23 +208,38 @@ export function PaymentScheduleCard({
       ) : (
         <ul className="space-y-2">
           {installments.map((inst, i) => {
-            const paid = !!inst.paid;
+            const latestProof = findLatestProofForInstallment(proofs, inst);
+            const paid = !!inst.paid || latestProof?.status === "verified";
+            const verifying = !paid && latestProof?.status === "pending";
+            const rejected = !paid && latestProof?.status === "rejected";
             return (
               <li
                 key={inst.id || i}
                 className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
                   paid
                     ? "bg-emerald-50/40 border-emerald-200/80"
-                    : "bg-white border-slate-200/80 hover:border-slate-300"
+                    : verifying
+                      ? "bg-amber-50/40 border-amber-200/90"
+                      : "bg-white border-slate-200/80 hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
                     className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${
-                      paid ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                      paid
+                        ? "bg-emerald-100 text-emerald-700"
+                        : verifying
+                          ? "bg-amber-100 text-amber-700"
+                          : "bg-slate-100 text-slate-600"
                     }`}
                   >
-                    {paid ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                    {paid ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : verifying ? (
+                      <Clock className="h-4 w-4 animate-pulse" />
+                    ) : (
+                      i + 1
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -222,12 +250,24 @@ export function PaymentScheduleCard({
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
                           paid
                             ? "bg-emerald-100 text-emerald-700"
-                            : paymentLocked
+                            : verifying
                               ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-600"
+                              : rejected
+                                ? "bg-rose-100 text-rose-700"
+                                : paymentLocked
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {paid ? "Paid" : paymentLocked ? "Locked" : "Due"}
+                        {paid
+                          ? "Paid"
+                          : verifying
+                            ? "Verification in Progress"
+                            : rejected
+                              ? "Rejected"
+                              : paymentLocked
+                                ? "Locked"
+                                : "Due"}
                       </span>
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
@@ -236,11 +276,21 @@ export function PaymentScheduleCard({
                           Received
                           {inst.paid_at
                             ? ` · ${new Date(inst.paid_at).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}`
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}`
                             : ""}
+                        </span>
+                      ) : verifying ? (
+                        <span className="text-amber-700 font-medium">
+                          Screenshot submitted · Awaiting team verification
+                        </span>
+                      ) : rejected ? (
+                        <span className="text-rose-600 font-medium">
+                          {latestProof?.admin_note
+                            ? `Rejected: ${latestProof.admin_note}`
+                            : "Verification rejected · Please re-upload or pay"}
                         </span>
                       ) : inst.due_date ? (
                         <span className="inline-flex items-center gap-1">
@@ -258,29 +308,38 @@ export function PaymentScheduleCard({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2 pl-11 sm:pl-0 shrink-0">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pl-11 sm:pl-0 shrink-0">
                   <span className="text-sm sm:text-base font-semibold text-slate-900 tabular-nums mr-1">
                     {formatINR(Number(inst.amount) || 0)}
                   </span>
-                  {!paid && onUploadProof && (
-                    <button
-                      type="button"
-                      onClick={() => onUploadProof(inst)}
-                      title="Upload payment screenshot for this milestone"
-                      className="portal-no-print inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-medium text-[#1565d8] transition hover:bg-blue-100"
-                    >
-                      <UploadCloud className="h-3.5 w-3.5" />
-                      <span>Upload Proof</span>
-                    </button>
-                  )}
-                  {!paid && !paymentLocked && (
-                    <button
-                      type="button"
-                      onClick={() => onPayInstallment(inst)}
-                      className="portal-no-print inline-flex h-8 items-center justify-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white shadow-2xs transition hover:bg-blue-600"
-                    >
-                      Pay
-                    </button>
+                  {verifying ? (
+                    <span className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800">
+                      <Clock className="h-3.5 w-3.5 animate-pulse" />
+                      <span>Verification in Progress</span>
+                    </span>
+                  ) : (
+                    <>
+                      {!paid && onUploadProof && (
+                        <button
+                          type="button"
+                          onClick={() => onUploadProof(inst)}
+                          title="Upload payment screenshot for this milestone"
+                          className="portal-no-print inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-medium text-[#1565d8] transition hover:bg-blue-100"
+                        >
+                          <UploadCloud className="h-3.5 w-3.5" />
+                          <span>Upload Proof</span>
+                        </button>
+                      )}
+                      {!paid && !paymentLocked && (
+                        <button
+                          type="button"
+                          onClick={() => onPayInstallment(inst)}
+                          className="portal-no-print inline-flex h-8 items-center justify-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white shadow-2xs transition hover:bg-blue-600"
+                        >
+                          Pay
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </li>
@@ -342,13 +401,12 @@ export function LaunchCard({ launchAt }: { launchAt: string | null }) {
     <section className="group rounded-2xl border border-orange-100 bg-white p-5 shadow-xs">
       <div className="flex items-start gap-3">
         <div
-          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-110 group-hover:-rotate-6 ${
-            launched
-              ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
-              : valid
-                ? "bg-gradient-to-br from-[#f97316] to-amber-500 text-white"
-                : "bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white"
-          }`}
+          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-110 group-hover:-rotate-6 ${launched
+            ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
+            : valid
+              ? "bg-gradient-to-br from-[#f97316] to-amber-500 text-white"
+              : "bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white"
+            }`}
         >
           <Rocket className="h-4 w-4" />
         </div>

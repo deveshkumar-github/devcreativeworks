@@ -9,10 +9,11 @@ import {
   Image as ImageIcon,
   Loader2,
   Receipt,
+  RotateCcw,
   Save,
   XCircle,
 } from "lucide-react";
-import { adminListContacts, adminUpsert } from "@/lib/admin.functions";
+import { adminDelete, adminListContacts, adminUpsert } from "@/lib/admin.functions";
 import {
   extractPortalData,
   packPortalNotes,
@@ -36,6 +37,7 @@ export function PaymentProofsManager({
   const qc = useQueryClient();
   const listContacts = useServerFn(adminListContacts);
   const upsert = useServerFn(adminUpsert);
+  const remove = useServerFn(adminDelete);
 
   const extracted = extractPortalData(paymentRow);
   const paymentId = String(paymentRow.id || "");
@@ -50,8 +52,11 @@ export function PaymentProofsManager({
     queryFn: () => listContacts({ data: { password } }),
   });
 
-  const mergedInitial = useMemo(() => {
+  const { mergedInitial, fallbackContactIds } = useMemo(() => {
     const byId = new Map<string, PaymentProof>();
+    const contactIds: string[] = [];
+    const resetMs = extracted.proofsResetAt ? new Date(extracted.proofsResetAt).getTime() : NaN;
+
     for (const c of (contactsData ?? []) as Array<Record<string, unknown>>) {
       const details = typeof c.project_details === "string" ? c.project_details : "";
       if (!details.startsWith(CONTACT_PROOF_PREFIX)) continue;
@@ -65,7 +70,13 @@ export function PaymentProofsManager({
           parsed.proof &&
           (parsed.payment_id === paymentId || parsed.portal_uid === extracted.portalUid)
         ) {
-          byId.set(parsed.proof.id, parsed.proof);
+          if (typeof c.id === "string" && c.id) {
+            contactIds.push(c.id);
+          }
+          const subMs = new Date(parsed.proof.submitted_at).getTime();
+          if (!Number.isFinite(resetMs) || !Number.isFinite(subMs) || subMs > resetMs) {
+            byId.set(parsed.proof.id, parsed.proof);
+          }
         }
       } catch {
         /* ignore malformed fallback entry */
@@ -75,29 +86,43 @@ export function PaymentProofsManager({
     for (const p of extracted.paymentProofs) {
       byId.set(p.id, p);
     }
-    return Array.from(byId.values()).sort(
-      (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime(),
-    );
-  }, [contactsData, extracted.paymentProofs, extracted.portalUid, paymentId]);
+    return {
+      mergedInitial: Array.from(byId.values()).sort(
+        (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime(),
+      ),
+      fallbackContactIds: contactIds,
+    };
+  }, [
+    contactsData,
+    extracted.paymentProofs,
+    extracted.portalUid,
+    extracted.proofsResetAt,
+    paymentId,
+  ]);
 
   const [edits, setEdits] = useState<
     Record<string, { status?: PaymentProofStatus; admin_note?: string; markPaid?: boolean }>
   >({});
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [wasReset, setWasReset] = useState(false);
 
   const effectiveProofs = useMemo(
     () =>
-      mergedInitial.map((p) => {
-        const patch = edits[p.id];
-        if (!patch) return p;
-        const nextStatus = patch.status ?? p.status;
-        return {
-          ...p,
-          status: nextStatus,
-          admin_note: patch.admin_note ?? p.admin_note,
-          verified_at: nextStatus === "verified" ? p.verified_at || new Date().toISOString() : null,
-        };
-      }),
-    [mergedInitial, edits],
+      wasReset
+        ? []
+        : mergedInitial.map((p) => {
+            const patch = edits[p.id];
+            if (!patch) return p;
+            const nextStatus = patch.status ?? p.status;
+            return {
+              ...p,
+              status: nextStatus,
+              admin_note: patch.admin_note ?? p.admin_note,
+              verified_at:
+                nextStatus === "verified" ? p.verified_at || new Date().toISOString() : null,
+            };
+          }),
+    [mergedInitial, edits, wasReset],
   );
 
   const save = useMutation({
@@ -131,6 +156,7 @@ export function PaymentProofsManager({
         referral_snapshots: extracted.referralSnapshots,
         journey_stages: extracted.journeyStages,
         payment_proofs: effectiveProofs,
+        proofs_reset_at: extracted.proofsResetAt ?? undefined,
       });
 
       return upsert({
@@ -149,9 +175,55 @@ export function PaymentProofsManager({
     onSuccess: () => {
       toast.success("Payment screenshots updated");
       qc.invalidateQueries({ queryKey: ["admin-payments"] });
+      qc.invalidateQueries({ queryKey: ["client-payment-proofs"] });
       onClose();
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+
+  const resetAll = useMutation({
+    mutationFn: async () => {
+      const resetAt = new Date().toISOString();
+      const nextNotes = packPortalNotes(extracted.visibleNotes, {
+        portal_uid: extracted.portalUid,
+        invite_code: extracted.inviteCode,
+        client_phones: extracted.clientPhones,
+        referral_code: extracted.referralCode,
+        referral_created_at: extracted.referralCreatedAt,
+        referral_snapshots: extracted.referralSnapshots,
+        journey_stages: extracted.journeyStages,
+        payment_proofs: [],
+        proofs_reset_at: resetAt,
+      });
+
+      await upsert({
+        data: {
+          password,
+          table: "payments",
+          row: {
+            id: paymentId,
+            payment_proofs: [],
+            dashboard_notes: nextNotes,
+          },
+        },
+      });
+
+      if (fallbackContactIds.length > 0) {
+        await Promise.allSettled(
+          fallbackContactIds.map((id) => remove({ data: { password, table: "contacts", id } })),
+        );
+      }
+    },
+    onSuccess: () => {
+      setEdits({});
+      setConfirmReset(false);
+      setWasReset(true);
+      toast.success("All payment proofs and status tags cleared for a fresh look");
+      qc.invalidateQueries({ queryKey: ["admin-payments"] });
+      qc.invalidateQueries({ queryKey: ["admin-contacts-proofs"] });
+      qc.invalidateQueries({ queryKey: ["client-payment-proofs"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Could not reset proofs"),
   });
 
   return (
@@ -311,22 +383,58 @@ export function PaymentProofsManager({
         </div>
       )}
 
-      <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+      <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-          <Receipt className="h-3.5 w-3.5" />
+          <Receipt className="h-3.5 w-3.5 shrink-0" />
           Verifying automatically marks matching unpaid milestones as Paid when saved.
         </span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          {!wasReset &&
+            (mergedInitial.length > 0 || fallbackContactIds.length > 0) &&
+            (confirmReset ? (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1">
+                <span className="text-[11px] font-medium text-rose-700">Clear all proofs?</span>
+                <button
+                  type="button"
+                  onClick={() => resetAll.mutate()}
+                  disabled={resetAll.isPending}
+                  className="h-7 rounded-md bg-rose-600 px-2.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60 inline-flex items-center gap-1"
+                >
+                  {resetAll.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Yes, Reset"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  disabled={resetAll.isPending}
+                  className="h-7 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                disabled={save.isPending || resetAll.isPending}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Proofs
+              </button>
+            ))}
           <button
             type="button"
             onClick={onClose}
-            disabled={save.isPending}
+            disabled={save.isPending || resetAll.isPending}
             className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
           >
             Close
           </button>
           {effectiveProofs.length > 0 && (
-            <PrimaryButton onClick={() => save.mutate()} disabled={save.isPending}>
+            <PrimaryButton
+              onClick={() => save.mutate()}
+              disabled={save.isPending || resetAll.isPending}
+            >
               {save.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

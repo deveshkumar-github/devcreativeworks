@@ -211,6 +211,15 @@ export function CustomAmountModal({
   );
 }
 
+function maskUpiId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const atIdx = trimmed.indexOf("@");
+  const base = atIdx > 0 ? trimmed.slice(0, atIdx) : trimmed;
+  const tail = base.length >= 4 ? base.slice(-4) : trimmed.slice(-4);
+  return `******${tail}`;
+}
+
 export function QRModal({
   portalUid,
   installmentId,
@@ -391,7 +400,7 @@ export function QRModal({
                       UPI ID
                     </div>
                     <div className="text-xs font-mono font-medium text-slate-800 truncate">
-                      {upiId}
+                      {maskUpiId(upiId)}
                     </div>
                   </div>
                   <button

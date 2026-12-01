@@ -45,7 +45,8 @@ import { getActiveDiscountMeta, type AppliedDiscount } from "@/lib/discount.func
 import { PortalDashboard } from "./PortalDashboard";
 import { PortalSessions } from "./PortalSessions";
 import { PortalReferrals } from "./PortalReferrals";
-import { PaymentProofModal, PaymentProofsCard } from "./PortalPaymentProofs";
+import { PaymentProofModal } from "./PortalPaymentProofs";
+import { useClientPaymentProofs } from "./use-client-payment-proofs";
 import { CustomAmountModal, QRModal } from "./PortalModals";
 
 export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
@@ -91,6 +92,11 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const paymentLocked = !!payment.payment_locked;
+  const { proofs } = useClientPaymentProofs(
+    payment.portal_uid || payment.id,
+    payment.payment_proofs ?? [],
+    payment.proofs_reset_at ?? null,
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -632,6 +638,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                     <div className="lg:col-span-7 space-y-6">
                       <PaymentScheduleCard
                         installments={installments}
+                        proofs={proofs}
                         paymentLocked={paymentLocked}
                         onPayInstallment={(inst) => {
                           setCustomStep(null);
@@ -687,19 +694,13 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
 
                   <PaymentScheduleCard
                     installments={installments}
+                    proofs={proofs}
                     paymentLocked={paymentLocked}
                     onPayInstallment={(inst) => {
                       setCustomStep(null);
                       setSelected(inst);
                     }}
                     onUploadProof={(inst) => setProofModalInst(inst)}
-                  />
-
-                  <PaymentProofsCard
-                    portalUid={payment.portal_uid || payment.id}
-                    initialProofs={payment.payment_proofs ?? []}
-                    installments={installments}
-                    defaultAmount={remaining}
                   />
                 </>
               )}

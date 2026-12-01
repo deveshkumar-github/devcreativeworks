@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -16,45 +16,15 @@ import {
   XCircle,
 } from "lucide-react";
 import { uploadImageToCloudinary } from "@/lib/cloudinary";
-import { getClientPaymentProofs, submitClientPaymentProof } from "@/lib/payments.functions";
+import { submitClientPaymentProof } from "@/lib/payments.functions";
 import type { PaymentProof } from "@/lib/portal-meta";
 import { formatINR, type Installment } from "./portal-types";
-
-const LOCAL_CACHE_PREFIX = "dcw_payment_proofs_";
-
-function readLocalProofs(portalUid: string): PaymentProof[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(`${LOCAL_CACHE_PREFIX}${portalUid}`);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as PaymentProof[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalProofs(portalUid: string, proofs: PaymentProof[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(`${LOCAL_CACHE_PREFIX}${portalUid}`, JSON.stringify(proofs));
-  } catch {
-    /* ignore quota errors */
-  }
-}
-
-function mergeProofs(serverProofs: PaymentProof[], localProofs: PaymentProof[]): PaymentProof[] {
-  const byId = new Map<string, PaymentProof>();
-  for (const p of localProofs) {
-    if (p && p.id) byId.set(p.id, p);
-  }
-  for (const p of serverProofs) {
-    if (p && p.id) byId.set(p.id, p);
-  }
-  return Array.from(byId.values()).sort(
-    (a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime(),
-  );
-}
+import {
+  mergeProofs,
+  readLocalProofs,
+  useClientPaymentProofs,
+  writeLocalProofs,
+} from "./use-client-payment-proofs";
 
 export function PaymentScreenshotUploadForm({
   portalUid,
@@ -422,22 +392,8 @@ export function PaymentProofsCard({
   installments: Installment[];
   defaultAmount: number;
 }) {
-  const fetchProofs = useServerFn(getClientPaymentProofs);
   const [showUpload, setShowUpload] = useState(false);
-  const [localProofs, setLocalProofs] = useState<PaymentProof[]>(() => readLocalProofs(portalUid));
-
-  const {
-    data: serverProofs,
-    isFetching,
-    refetch,
-  } = useQuery({
-    queryKey: ["client-payment-proofs", portalUid],
-    queryFn: () => fetchProofs({ data: { portalUid } }),
-    initialData: initialProofs,
-    refetchInterval: 15000,
-  });
-
-  const proofs = mergeProofs(serverProofs ?? initialProofs, localProofs);
+  const { proofs, isFetching, refetch } = useClientPaymentProofs(portalUid, initialProofs);
 
   return (
     <section className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-6 shadow-xs space-y-4">
@@ -485,10 +441,7 @@ export function PaymentProofsCard({
             portalUid={portalUid}
             installments={installments}
             presetAmount={defaultAmount}
-            onSubmitted={(proof) => {
-              const next = mergeProofs(proofs, [proof]);
-              writeLocalProofs(portalUid, next);
-              setLocalProofs(next);
+            onSubmitted={() => {
               setShowUpload(false);
             }}
           />
@@ -549,7 +502,7 @@ export function PaymentProofsCard({
                         </>
                       ) : (
                         <>
-                          <Clock className="h-2.5 w-2.5" /> Pending Verification
+                          <Clock className="h-2.5 w-2.5 animate-pulse" /> Verification in Progress
                         </>
                       )}
                     </span>

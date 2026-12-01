@@ -25,6 +25,7 @@ export type ClientPortalData = Omit<PaymentRow, "dashboard_notes"> & {
   referral_created_at: string;
   journey_stages: JourneyStage[];
   payment_proofs: PaymentProof[];
+  proofs_reset_at: string | null;
   dashboard_notes: Array<{ title?: string; body: string; tone?: "info" | "warning" }>;
   sessions: SessionRow[];
 };
@@ -39,8 +40,15 @@ async function attachSessions(row: PaymentRow): Promise<ClientPortalData> {
     .order("scheduled_at", { ascending: true });
   if (se) throw new Error(se.message);
 
-  const { portalUid, referralCode, referralCreatedAt, journeyStages, paymentProofs, visibleNotes } =
-    extractPortalData(row as unknown as Record<string, unknown>);
+  const {
+    portalUid,
+    referralCode,
+    referralCreatedAt,
+    journeyStages,
+    paymentProofs,
+    proofsResetAt,
+    visibleNotes,
+  } = extractPortalData(row as unknown as Record<string, unknown>);
   return {
     ...row,
     portal_uid: portalUid,
@@ -48,6 +56,7 @@ async function attachSessions(row: PaymentRow): Promise<ClientPortalData> {
     referral_created_at: referralCreatedAt,
     journey_stages: journeyStages,
     payment_proofs: redactProofsForClient(paymentProofs),
+    proofs_reset_at: proofsResetAt,
     dashboard_notes: visibleNotes,
     sessions: sessions ?? [],
   };
@@ -142,7 +151,7 @@ export const clientPortalLogin = createServerFn({ method: "POST" })
 
 export const getClientPaymentProofs = createServerFn({ method: "GET" })
   .inputValidator((d: { portalUid: string }) => d)
-  .handler(async ({ data }): Promise<PaymentProof[]> => {
+  .handler(async ({ data }): Promise<{ proofs: PaymentProof[]; resetAt: string | null }> => {
     const { getPublicDb } = await import("@/lib/public-db.server");
     const supabase = getPublicDb();
     const { data: rows, error } = await supabase
@@ -156,10 +165,12 @@ export const getClientPaymentProofs = createServerFn({ method: "GET" })
       const meta = extractPortalData(r as unknown as Record<string, unknown>);
       return meta.portalUid === target || r.id === target || r.slug === target;
     });
-    if (!match) return [];
-    return redactProofsForClient(
-      extractPortalData(match as unknown as Record<string, unknown>).paymentProofs,
-    );
+    if (!match) return { proofs: [], resetAt: null };
+    const extracted = extractPortalData(match as unknown as Record<string, unknown>);
+    return {
+      proofs: redactProofsForClient(extracted.paymentProofs),
+      resetAt: extracted.proofsResetAt,
+    };
   });
 
 export const submitClientPaymentProof = createServerFn({ method: "POST" })

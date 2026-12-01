@@ -39,6 +39,7 @@ export type PortalMeta = {
   referral_snapshots?: ClientReferralSnapshot[];
   journey_stages?: JourneyStage[];
   payment_proofs?: PaymentProof[];
+  proofs_reset_at?: string;
 };
 
 const META_MARKER = "__dcw_portal_meta__";
@@ -69,8 +70,7 @@ export function parsePhoneList(raw: string): string[] {
 const UID_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const UID_LOWER = "abcdefghijklmnopqrstuvwxyz";
 const UID_DIGITS = "0123456789";
-const UID_SYMBOLS = "-_~";
-const UID_ALL = UID_UPPER + UID_LOWER + UID_DIGITS + UID_SYMBOLS;
+const UID_ALL = UID_UPPER + UID_LOWER + UID_DIGITS;
 
 function randomIndex(max: number): number {
   if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
@@ -81,11 +81,11 @@ function randomIndex(max: number): number {
   return Math.floor(Math.random() * max);
 }
 
-/** Generate a long (~56 char), unguessable portal UID containing mixed uppercase, lowercase, digits, and URL-safe symbols. */
+/** Generate a long (~56 char), unguessable portal UID containing only mixed letters (A-Z, a-z), numbers (0-9), and hyphens (-). */
 export function generatePortalUid(seed?: string): string {
   const cleanSeed = (seed || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
 
-  // Guarantee at least 2 characters from every character class (upper, lower, digit, symbol)
+  // Guarantee mixed uppercase, lowercase, and digits
   const chars: string[] = [
     UID_UPPER[randomIndex(UID_UPPER.length)],
     UID_UPPER[randomIndex(UID_UPPER.length)],
@@ -93,12 +93,10 @@ export function generatePortalUid(seed?: string): string {
     UID_LOWER[randomIndex(UID_LOWER.length)],
     UID_DIGITS[randomIndex(UID_DIGITS.length)],
     UID_DIGITS[randomIndex(UID_DIGITS.length)],
-    UID_SYMBOLS[randomIndex(UID_SYMBOLS.length)],
-    UID_SYMBOLS[randomIndex(UID_SYMBOLS.length)],
   ];
 
-  const targetBodyLength = 48;
-  while (chars.length < targetBodyLength) {
+  const targetCharLength = 42;
+  while (chars.length < targetCharLength) {
     chars.push(UID_ALL[randomIndex(UID_ALL.length)]);
   }
 
@@ -107,8 +105,13 @@ export function generatePortalUid(seed?: string): string {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
 
-  const body = chars.join("");
-  return cleanSeed ? `${cleanSeed}_${body}` : `DCW_${body}`;
+  // Group into readable 7-character hyphenated segments
+  const body =
+    chars
+      .join("")
+      .match(/.{1,7}/g)
+      ?.join("-") || chars.join("");
+  return cleanSeed ? `${cleanSeed}-${body}` : `DCW-${body}`;
 }
 
 const INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -160,6 +163,7 @@ export function extractPortalData(row: Record<string, unknown>): {
   referralSnapshots: ClientReferralSnapshot[];
   journeyStages: JourneyStage[];
   paymentProofs: PaymentProof[];
+  proofsResetAt: string | null;
   visibleNotes: Array<{ title?: string; body: string; tone?: "info" | "warning" }>;
 } {
   const rawNotes = Array.isArray(row.dashboard_notes) ? (row.dashboard_notes as NoteItem[]) : [];
@@ -220,6 +224,10 @@ export function extractPortalData(row: Record<string, unknown>): {
     : Array.isArray(meta.payment_proofs)
       ? meta.payment_proofs
       : [];
+  const proofsResetAt =
+    typeof meta.proofs_reset_at === "string" && meta.proofs_reset_at.trim()
+      ? meta.proofs_reset_at
+      : null;
 
   return {
     portalUid,
@@ -230,6 +238,7 @@ export function extractPortalData(row: Record<string, unknown>): {
     referralSnapshots,
     journeyStages,
     paymentProofs,
+    proofsResetAt,
     visibleNotes,
   };
 }
@@ -256,6 +265,7 @@ export function packPortalNotes(
         referral_snapshots: meta.referral_snapshots,
         journey_stages: meta.journey_stages,
         payment_proofs: meta.payment_proofs,
+        proofs_reset_at: meta.proofs_reset_at || undefined,
       }),
       tone: "info",
     },

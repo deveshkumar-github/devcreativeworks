@@ -150,6 +150,7 @@ export function JourneyRoadmapManager({
         referral_snapshots: extracted.referralSnapshots,
         journey_stages: stages,
         payment_proofs: extracted.paymentProofs,
+        proofs_reset_at: extracted.proofsResetAt ?? undefined,
       });
 
       return upsert({

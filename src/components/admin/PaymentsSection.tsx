@@ -676,6 +676,7 @@ function PaymentForm({
             referral_snapshots: extracted.referralSnapshots,
             journey_stages: extracted.journeyStages,
             payment_proofs: extracted.paymentProofs,
+            proofs_reset_at: extracted.proofsResetAt ?? undefined,
           }),
         });
       }}
@@ -722,8 +723,8 @@ function PaymentForm({
             <div className="flex items-center gap-1.5">
               <TextInput
                 value={portalUid}
-                onChange={(v) => setPortalUid(v.replace(/[^A-Za-z0-9._~-]/g, ""))}
-                placeholder="DCW_X7~k9Q_2mV4..."
+                onChange={(v) => setPortalUid(v.replace(/[^A-Za-z0-9-]/g, ""))}
+                placeholder="DCW-X7k9Q2m-V4Bz8Ln..."
                 required
               />
               <button
