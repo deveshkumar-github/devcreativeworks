@@ -124,6 +124,7 @@ export function PaymentProofsManager({
 
       const nextNotes = packPortalNotes(extracted.visibleNotes, {
         portal_uid: extracted.portalUid,
+        invite_code: extracted.inviteCode,
         client_phones: extracted.clientPhones,
         referral_code: extracted.referralCode,
         referral_created_at: extracted.referralCreatedAt,

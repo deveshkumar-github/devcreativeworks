@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   adminListAllClientLogos,
   adminListAllPayments,
@@ -11,14 +12,22 @@ import {
   adminListContacts,
   adminListReferrals,
 } from "@/lib/admin.functions";
+import {
+  adminGetSiteSettings,
+  adminSaveSiteSettings,
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettings,
+} from "@/lib/site-settings.functions";
 import { useAdminAuth, clearAdminPassword } from "@/lib/use-admin";
 import {
   Briefcase,
   Building2,
   ChevronRight,
+  Clock,
   Command,
   ExternalLink,
   Gift,
+  Globe,
   Inbox,
   Layers,
   LayoutDashboard,
@@ -131,6 +140,39 @@ function AdminWorkspace({
   const listPayments = useServerFn(adminListAllPayments);
   const listContacts = useServerFn(adminListContacts);
   const listReferrals = useServerFn(adminListReferrals);
+  const getSite = useServerFn(adminGetSiteSettings);
+  const saveSite = useServerFn(adminSaveSiteSettings);
+  const qc = useQueryClient();
+
+  const { data: siteSettings } = useQuery({
+    queryKey: ["admin-site-settings"],
+    queryFn: () => getSite({ data: { password } }),
+  });
+  const currentSite = siteSettings ?? DEFAULT_SITE_SETTINGS;
+
+  const toggleComingSoon = useMutation({
+    mutationFn: () =>
+      saveSite({
+        data: {
+          password,
+          comingSoonEnabled: !currentSite.comingSoonEnabled,
+          headline: currentSite.headline,
+          subheadline: currentSite.subheadline,
+        },
+      }),
+    onSuccess: (saved: SiteSettings) => {
+      qc.setQueryData(["admin-site-settings"], saved);
+      qc.setQueryData(["site-settings"], saved);
+      qc.invalidateQueries({ queryKey: ["admin-site-settings"] });
+      qc.invalidateQueries({ queryKey: ["site-settings"] });
+      toast.success(
+        saved.comingSoonEnabled
+          ? "Coming Soon mode ENABLED on `/`"
+          : "Coming Soon mode DISABLED — main site is Live!",
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const { data: projects } = useQuery({
     queryKey: ["admin-projects"],
@@ -372,6 +414,24 @@ function AdminWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={toggleComingSoon.isPending}
+              onClick={() => toggleComingSoon.mutate()}
+              title="Toggle Coming Soon mode on main website"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                currentSite.comingSoonEnabled
+                  ? "border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              }`}
+            >
+              {currentSite.comingSoonEnabled ? (
+                <Clock className="h-3.5 w-3.5" />
+              ) : (
+                <Globe className="h-3.5 w-3.5" />
+              )}
+              <span>{currentSite.comingSoonEnabled ? "Coming Soon: ON" : "Site: Live"}</span>
+            </button>
             <button
               type="button"
               onClick={() => {

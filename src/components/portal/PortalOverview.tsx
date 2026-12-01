@@ -1,17 +1,23 @@
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   ArrowRight,
   Calendar,
   CheckCircle2,
   ClipboardList,
   Clock,
+  Loader2,
   Lock,
   MessageCircle,
   Rocket,
   ShieldCheck,
+  Tag,
   UploadCloud,
   Wallet,
+  X,
 } from "lucide-react";
+import { validateDiscountCode, type AppliedDiscount } from "@/lib/discount.functions";
 import { formatINR, type Installment } from "./portal-types";
 
 export function PaymentSummaryCard({
@@ -89,30 +95,35 @@ export function PaymentSummaryCard({
         </div>
         <div className="h-2 rounded-full bg-blue-50 overflow-hidden border border-blue-100">
           <div
-            className={`h-full rounded-full transition-all ${progressPct >= 100
-              ? "bg-emerald-500"
-              : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
-              }`}
+            className={`h-full rounded-full transition-all ${
+              progressPct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
+            }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3 pt-1">
-          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3">
-            <div className="text-[11px] font-medium text-slate-500">Total Amount</div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
+          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-2.5 sm:p-3">
+            <div className="text-[10px] sm:text-[11px] font-medium text-slate-500 truncate">
+              Total Amount
+            </div>
+            <div className="mt-0.5 text-xs sm:text-base font-bold text-slate-900 tabular-nums truncate">
               {formatINR(total)}
             </div>
           </div>
-          <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3">
-            <div className="text-[11px] font-medium text-emerald-700">Paid</div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold text-emerald-700 tabular-nums">
+          <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-2.5 sm:p-3">
+            <div className="text-[10px] sm:text-[11px] font-medium text-emerald-700 truncate">
+              Paid
+            </div>
+            <div className="mt-0.5 text-xs sm:text-base font-bold text-emerald-700 tabular-nums truncate">
               {formatINR(paidAmount)}
             </div>
           </div>
-          <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3">
-            <div className="text-[11px] font-medium text-[#1565d8]">Remaining</div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+          <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-2.5 sm:p-3">
+            <div className="text-[10px] sm:text-[11px] font-medium text-[#1565d8] truncate">
+              Remaining
+            </div>
+            <div className="mt-0.5 text-xs sm:text-base font-bold text-slate-900 tabular-nums truncate">
               {formatINR(remaining)}
             </div>
           </div>
@@ -167,8 +178,9 @@ export function PaymentScheduleCard({
                   key={inst.id || i}
                   title={`${inst.label} — ${formatINR(Number(inst.amount) || 0)} (${paid ? "Paid" : "Due"})`}
                   style={{ width: `${pct}%` }}
-                  className={`h-full rounded-full transition-all ${paid ? "bg-emerald-500" : paymentLocked ? "bg-amber-300" : "bg-blue-500/75"
-                    }`}
+                  className={`h-full rounded-full transition-all ${
+                    paid ? "bg-emerald-500" : paymentLocked ? "bg-amber-300" : "bg-blue-500/75"
+                  }`}
                 />
               );
             })}
@@ -187,15 +199,17 @@ export function PaymentScheduleCard({
             return (
               <li
                 key={inst.id || i}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${paid
-                  ? "bg-emerald-50/40 border-emerald-200/80"
-                  : "bg-white border-slate-200/80 hover:border-slate-300"
-                  }`}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                  paid
+                    ? "bg-emerald-50/40 border-emerald-200/80"
+                    : "bg-white border-slate-200/80 hover:border-slate-300"
+                }`}
               >
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
-                    className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${paid ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                      }`}
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${
+                      paid ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                    }`}
                   >
                     {paid ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
                   </div>
@@ -205,12 +219,13 @@ export function PaymentScheduleCard({
                         {inst.label}
                       </span>
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${paid
-                          ? "bg-emerald-100 text-emerald-700"
-                          : paymentLocked
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-600"
-                          }`}
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          paid
+                            ? "bg-emerald-100 text-emerald-700"
+                            : paymentLocked
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-slate-100 text-slate-600"
+                        }`}
                       >
                         {paid ? "Paid" : paymentLocked ? "Locked" : "Due"}
                       </span>
@@ -221,10 +236,10 @@ export function PaymentScheduleCard({
                           Received
                           {inst.paid_at
                             ? ` · ${new Date(inst.paid_at).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}`
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}`
                             : ""}
                         </span>
                       ) : inst.due_date ? (
@@ -243,7 +258,7 @@ export function PaymentScheduleCard({
                   </div>
                 </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 pl-11 sm:pl-0 shrink-0">
+                <div className="flex items-center justify-between sm:justify-end gap-2 pl-11 sm:pl-0 shrink-0">
                   <span className="text-sm sm:text-base font-semibold text-slate-900 tabular-nums mr-1">
                     {formatINR(Number(inst.amount) || 0)}
                   </span>
@@ -327,12 +342,13 @@ export function LaunchCard({ launchAt }: { launchAt: string | null }) {
     <section className="group rounded-2xl border border-orange-100 bg-white p-5 shadow-xs">
       <div className="flex items-start gap-3">
         <div
-          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-110 group-hover:-rotate-6 ${launched
-            ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
-            : valid
-              ? "bg-gradient-to-br from-[#f97316] to-amber-500 text-white"
-              : "bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white"
-            }`}
+          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-110 group-hover:-rotate-6 ${
+            launched
+              ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
+              : valid
+                ? "bg-gradient-to-br from-[#f97316] to-amber-500 text-white"
+                : "bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white"
+          }`}
         >
           <Rocket className="h-4 w-4" />
         </div>
@@ -399,6 +415,107 @@ export function LaunchCard({ launchAt }: { launchAt: string | null }) {
           )}
         </div>
       </div>
+    </section>
+  );
+}
+
+export function DiscountCodeCard({
+  payableAmount,
+  appliedDiscount,
+  onApply,
+  onClear,
+}: {
+  payableAmount: number;
+  appliedDiscount: AppliedDiscount | null;
+  onApply: (d: AppliedDiscount) => void;
+  onClear: () => void;
+}) {
+  const validateFn = useServerFn(validateDiscountCode);
+  const [codeInput, setCodeInput] = useState(appliedDiscount?.code || "");
+  const [busy, setBusy] = useState(false);
+
+  async function handleApply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!codeInput.trim()) return;
+    setBusy(true);
+    try {
+      const res = await validateFn({
+        data: { code: codeInput.trim().toUpperCase(), amount: payableAmount },
+      });
+      onApply(res);
+      toast.success(`Discount code ${res.code} applied (-${formatINR(res.discountAmount)})`);
+    } catch (err) {
+      toast.error((err as Error).message || "Invalid discount code");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-orange-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+            <Tag className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Have a Discount Code?</h3>
+            <p className="text-xs text-slate-500">
+              Apply an active promo code before scanning your UPI payment QR.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {appliedDiscount ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <div className="text-xs text-emerald-950">
+              <span className="font-mono font-bold">{appliedDiscount.code}</span> applied ·{" "}
+              <span className="font-semibold text-emerald-700 tabular-nums">
+                -{formatINR(appliedDiscount.discountAmount)} off
+              </span>{" "}
+              <span className="text-slate-600 tabular-nums">
+                (Payable on ₹{appliedDiscount.originalAmount.toLocaleString("en-IN")}:{" "}
+                <strong>{formatINR(appliedDiscount.finalAmount)}</strong>)
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onClear();
+              setCodeInput("");
+            }}
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <X className="h-3 w-3" /> Remove
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleApply} className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+            placeholder="Enter discount code (e.g. WELCOME10)"
+            className="flex-1 rounded-xl border border-slate-200 bg-[#F7FAFF] px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#1565d8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+          />
+          <button
+            type="submit"
+            disabled={busy || !codeInput.trim() || payableAmount <= 0}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 hover:bg-blue-600 px-4 text-xs font-semibold text-white transition disabled:opacity-50"
+          >
+            {busy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Tag className="h-3.5 w-3.5" />
+            )}
+            Apply Code
+          </button>
+        </form>
+      )}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as ClientPortalIndexRouteImport } from './routes/client-portal.index'
 import { Route as ClientPortalUidRouteImport } from './routes/client-portal.$uid'
+import { Route as ClientPortalTermsRouteImport } from './routes/client-portal.terms'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as ReferIndexRouteImport } from './routes/refer.index'
@@ -43,6 +44,11 @@ const ClientPortalIndexRoute = ClientPortalIndexRouteImport.update({
 const ClientPortalUidRoute = ClientPortalUidRouteImport.update({
   id: '/client-portal/$uid',
   path: '/client-portal/$uid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientPortalTermsRoute = ClientPortalTermsRouteImport.update({
+  id: '/client-portal/terms',
+  path: '/client-portal/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PaySlugRoute = PaySlugRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin/login': typeof AdminLoginRoute
   '/client-portal/$uid': typeof ClientPortalUidRoute
+  '/client-portal/terms': typeof ClientPortalTermsRoute
   '/pay/$slug': typeof PaySlugRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/refer/$code': typeof ReferCodeRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin/login': typeof AdminLoginRoute
   '/client-portal/$uid': typeof ClientPortalUidRoute
+  '/client-portal/terms': typeof ClientPortalTermsRoute
   '/pay/$slug': typeof PaySlugRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/refer/$code': typeof ReferCodeRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin/login': typeof AdminLoginRoute
   '/client-portal/$uid': typeof ClientPortalUidRoute
+  '/client-portal/terms': typeof ClientPortalTermsRoute
   '/pay/$slug': typeof PaySlugRoute
   '/projects/$slug': typeof ProjectsSlugRoute
   '/refer/$code': typeof ReferCodeRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/login'
     | '/client-portal/$uid'
+    | '/client-portal/terms'
     | '/pay/$slug'
     | '/projects/$slug'
     | '/refer/$code'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/login'
     | '/client-portal/$uid'
+    | '/client-portal/terms'
     | '/pay/$slug'
     | '/projects/$slug'
     | '/refer/$code'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/login'
     | '/client-portal/$uid'
+    | '/client-portal/terms'
     | '/pay/$slug'
     | '/projects/$slug'
     | '/refer/$code'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminLoginRoute: typeof AdminLoginRoute
   ClientPortalUidRoute: typeof ClientPortalUidRoute
+  ClientPortalTermsRoute: typeof ClientPortalTermsRoute
   PaySlugRoute: typeof PaySlugRoute
   ProjectsSlugRoute: typeof ProjectsSlugRoute
   ReferCodeRoute: typeof ReferCodeRoute
@@ -197,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientPortalUidRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/client-portal/terms': {
+      id: '/client-portal/terms'
+      path: '/client-portal/terms'
+      fullPath: '/client-portal/terms'
+      preLoaderRoute: typeof ClientPortalTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pay/$slug': {
       id: '/pay/$slug'
       path: '/pay/$slug'
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminLoginRoute: AdminLoginRoute,
   ClientPortalUidRoute: ClientPortalUidRoute,
+  ClientPortalTermsRoute: ClientPortalTermsRoute,
   PaySlugRoute: PaySlugRoute,
   ProjectsSlugRoute: ProjectsSlugRoute,
   ReferCodeRoute: ReferCodeRoute,

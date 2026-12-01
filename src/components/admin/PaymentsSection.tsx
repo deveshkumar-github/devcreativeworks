@@ -24,7 +24,8 @@ import {
   Receipt,
   RefreshCw,
   Rocket,
-  Route,
+  Tag,
+  Ticket,
   Trash2,
   Unlock,
   Video,
@@ -32,13 +33,15 @@ import {
 } from "lucide-react";
 import {
   extractPortalData,
+  generateInviteCode,
   generatePortalUid,
   packPortalNotes,
   parsePhoneList,
 } from "@/lib/portal-meta";
 import { ImageUpload } from "@/components/admin/ImageUpload";
-import { JourneyRoadmapManager } from "@/components/admin/JourneyRoadmapModal";
 import { PaymentProofsManager } from "@/components/admin/PaymentProofsModal";
+import { DiscountCodesManager } from "@/components/admin/DiscountCodesModal";
+import { adminListDiscountCodes } from "@/lib/discount.functions";
 import {
   ConfirmDialog,
   CopyBtn,
@@ -244,9 +247,16 @@ export function PaymentsTab({ password }: { password: string }) {
 
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [sessionsFor, setSessionsFor] = useState<Record<string, unknown> | null>(null);
-  const [roadmapFor, setRoadmapFor] = useState<Record<string, unknown> | null>(null);
   const [proofsFor, setProofsFor] = useState<Record<string, unknown> | null>(null);
+  const [discountsOpen, setDiscountsOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const listDiscountCodes = useServerFn(adminListDiscountCodes);
+  const { data: discountCodes = [] } = useQuery({
+    queryKey: ["admin-discount-codes"],
+    queryFn: () => listDiscountCodes({ data: { password } }),
+  });
+  const activeDiscountCount = discountCodes.filter((d) => d.is_active).length;
   const [search, setSearch] = useState("");
 
   const save = useMutation({
@@ -315,6 +325,18 @@ export function PaymentsTab({ password }: { password: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setDiscountsOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50/70 px-3 text-xs font-semibold text-orange-700 hover:bg-orange-100 transition"
+            >
+              <Tag className="h-3.5 w-3.5 text-orange-600" /> Discount Codes
+              {activeDiscountCount > 0 && (
+                <span className="rounded-full bg-orange-600 px-1.5 py-0.2 text-[10px] font-bold text-white tabular-nums">
+                  {activeDiscountCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 navigator.clipboard.writeText(loginPortalUrl);
                 toast.success("Copied client login link (/client-portal)");
@@ -376,7 +398,8 @@ export function PaymentsTab({ password }: { password: string }) {
             const total = Number(p.total_amount) || 0;
             const paid = insts.filter((i) => i.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
             const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
-            const { portalUid, clientPhones, referralCode, paymentProofs } = extractPortalData(p);
+            const { portalUid, inviteCode, clientPhones, referralCode, paymentProofs } =
+              extractPortalData(p);
             const url =
               typeof window !== "undefined"
                 ? `${window.location.origin}/client-portal/${portalUid}`
@@ -419,8 +442,11 @@ export function PaymentsTab({ password }: { password: string }) {
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-mono text-slate-500 truncate">
+                      <span className="font-mono text-slate-500 truncate max-w-[260px]">
                         /client-portal/{portalUid}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70">
+                        <Ticket className="h-3 w-3" /> Invite: {inviteCode}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
                         Ref: {referralCode}
@@ -483,14 +509,6 @@ export function PaymentsTab({ password }: { password: string }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setRoadmapFor(p)}
-                      title="Manage 5-Stage Journey Roadmap & Lock/Unlock"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
-                    >
-                      <Route className="h-3.5 w-3.5 text-blue-600" /> Roadmap
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setSessionsFor(p)}
                       title="Manage Google Meet sessions"
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
@@ -542,21 +560,6 @@ export function PaymentsTab({ password }: { password: string }) {
         </Modal>
       )}
 
-      {roadmapFor && (
-        <Modal
-          title={`Journey Roadmap · ${roadmapFor.title as string}`}
-          subtitle="Lock or unlock project stages, post updates, and review client video feedback"
-          size="xl"
-          onClose={() => setRoadmapFor(null)}
-        >
-          <JourneyRoadmapManager
-            paymentRow={roadmapFor}
-            password={password}
-            onClose={() => setRoadmapFor(null)}
-          />
-        </Modal>
-      )}
-
       {proofsFor && (
         <Modal
           title={`Payment Proofs · ${proofsFor.title as string}`}
@@ -569,6 +572,17 @@ export function PaymentsTab({ password }: { password: string }) {
             password={password}
             onClose={() => setProofsFor(null)}
           />
+        </Modal>
+      )}
+
+      {discountsOpen && (
+        <Modal
+          title="Payment Discount Codes"
+          subtitle="Create active promo codes clients can apply during UPI checkout"
+          size="xl"
+          onClose={() => setDiscountsOpen(false)}
+        >
+          <DiscountCodesManager password={password} />
         </Modal>
       )}
 
@@ -598,6 +612,9 @@ function PaymentForm({
   const extracted = extractPortalData(initial);
   const [portalUid, setPortalUid] = useState<string>(
     extracted.portalUid || generatePortalUid(String(initial.slug || initial.title || "")),
+  );
+  const [inviteCode, setInviteCode] = useState<string>(
+    extracted.inviteCode || generateInviteCode(),
   );
   const [referralCode, setReferralCode] = useState<string>(extracted.referralCode);
   const [clientPhonesText, setClientPhonesText] = useState<string>(
@@ -636,10 +653,12 @@ function PaymentForm({
         e.preventDefault();
         const phones = parsePhoneList(clientPhonesText);
         const uidVal = portalUid.trim() || generatePortalUid(f.slug || f.title);
+        const inviteVal = inviteCode.trim().toUpperCase() || generateInviteCode();
         const refCodeVal = referralCode.trim().toUpperCase() || extracted.referralCode;
         onSubmit({
           ...f,
           portal_uid: uidVal,
+          invite_code: inviteVal,
           client_phone: phones.join(", "),
           referral_code: refCodeVal,
           launch_at: f.launch_at ? new Date(f.launch_at).toISOString() : null,
@@ -650,6 +669,7 @@ function PaymentForm({
           dashboard_pages: pages,
           dashboard_notes: packPortalNotes(notes, {
             portal_uid: uidVal,
+            invite_code: inviteVal,
             client_phones: phones,
             referral_code: refCodeVal,
             referral_created_at: extracted.referralCreatedAt,
@@ -672,7 +692,7 @@ function PaymentForm({
             /client-portal/{portalUid}
           </span>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <FieldRow label="Allotted Client Phone(s)" hint="Comma separated">
             <TextInput
               value={clientPhonesText}
@@ -680,18 +700,36 @@ function PaymentForm({
               placeholder="9876543210, 9123456789"
             />
           </FieldRow>
-          <FieldRow label="Unique Portal UID">
+          <FieldRow label="Invite Code" hint="Auto-generated">
+            <div className="flex items-center gap-1.5">
+              <TextInput
+                value={inviteCode}
+                onChange={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9-]/g, ""))}
+                placeholder="ERXY"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setInviteCode(generateInviteCode())}
+                title="Generate new invite code"
+                className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center justify-center"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </FieldRow>
+          <FieldRow label="Unique Portal UID" hint="Long ID">
             <div className="flex items-center gap-1.5">
               <TextInput
                 value={portalUid}
-                onChange={(v) => setPortalUid(slugify(v))}
-                placeholder="cp-xxxxxxxx"
+                onChange={(v) => setPortalUid(v.replace(/[^A-Za-z0-9._~-]/g, ""))}
+                placeholder="DCW_X7~k9Q_2mV4..."
                 required
               />
               <button
                 type="button"
                 onClick={() => setPortalUid(generatePortalUid(f.slug || f.title))}
-                title="Generate new unique ID"
+                title="Generate new long unique ID"
                 className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center justify-center"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -708,8 +746,9 @@ function PaymentForm({
         </div>
         <p className="text-[11px] text-slate-500">
           Clients visit <span className="font-mono text-slate-700">/client-portal</span> and enter
-          their allotted phone number to open this portal. Unallotted numbers see a No Access
-          message.
+          their allotted phone number + Invite Code (
+          <span className="font-mono font-semibold text-orange-700">{inviteCode}</span>). Unallotted
+          numbers or mismatched invite codes see a No Access message.
         </p>
       </div>
       <FieldRow label="Title *">

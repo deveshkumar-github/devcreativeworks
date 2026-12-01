@@ -82,6 +82,7 @@ export const resolveReferralCode = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
 
     for (const p of payments ?? []) {
+      if (p.slug === "__dcw_site_settings__" || p.slug === "__dcw_discount_codes__") continue;
       const rec = p as unknown as Record<string, unknown>;
       const meta = extractPortalData(rec);
       if (meta.referralCode.toUpperCase() === cleanCode) {

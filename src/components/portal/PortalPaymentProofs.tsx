@@ -6,11 +6,11 @@ import { toast } from "sonner";
 import {
   CheckCircle2,
   Clock,
-  ExternalLink,
-  Image as ImageIcon,
+  Lock,
   Loader2,
   Receipt,
   RefreshCw,
+  ShieldCheck,
   UploadCloud,
   X,
   XCircle,
@@ -62,6 +62,7 @@ export function PaymentScreenshotUploadForm({
   presetInstallmentId = null,
   presetLabel = "Payment Transfer",
   presetAmount = 0,
+  presetNote = "",
   lockTarget = false,
   compact = false,
   onSubmitted,
@@ -71,6 +72,7 @@ export function PaymentScreenshotUploadForm({
   presetInstallmentId?: string | null;
   presetLabel?: string;
   presetAmount?: number;
+  presetNote?: string;
   lockTarget?: boolean;
   compact?: boolean;
   onSubmitted?: (proof: PaymentProof) => void;
@@ -85,9 +87,10 @@ export function PaymentScreenshotUploadForm({
   );
   const [label, setLabel] = useState<string>(presetLabel);
   const [amount, setAmount] = useState<string>(presetAmount > 0 ? String(presetAmount) : "");
+  const [selectedFileName, setSelectedFileName] = useState<string>("");
   const [screenshotUrl, setScreenshotUrl] = useState<string>("");
   const [utrRef, setUtrRef] = useState<string>("");
-  const [note, setNote] = useState<string>("");
+  const [note, setNote] = useState<string>(presetNote);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -96,8 +99,9 @@ export function PaymentScreenshotUploadForm({
       setLabel(presetLabel);
       setAmount(presetAmount > 0 ? String(presetAmount) : "");
       setSelectedInstKey(presetInstallmentId || "custom");
+      if (presetNote) setNote(presetNote);
     }
-  }, [lockTarget, presetInstallmentId, presetLabel, presetAmount]);
+  }, [lockTarget, presetInstallmentId, presetLabel, presetAmount, presetNote]);
 
   function handleSelectMilestone(val: string) {
     setSelectedInstKey(val);
@@ -126,7 +130,8 @@ export function PaymentScreenshotUploadForm({
     try {
       const res = await uploadImageToCloudinary(file);
       setScreenshotUrl(res.url);
-      toast.success("Screenshot uploaded! Tap Submit to attach it to your portal.");
+      setSelectedFileName(file.name);
+      toast.success("Screenshot attached securely! Tap Submit to notify Admin.");
     } catch (e) {
       toast.error((e as Error).message || "Screenshot upload failed");
     } finally {
@@ -154,8 +159,9 @@ export function PaymentScreenshotUploadForm({
       writeLocalProofs(portalUid, merged);
       qc.setQueryData(["client-payment-proofs", portalUid], merged);
       qc.invalidateQueries({ queryKey: ["client-payment-proofs", portalUid] });
-      toast.success("Payment screenshot submitted for verification!");
+      toast.success("Payment screenshot sent privately to Admin team for verification!");
       setScreenshotUrl("");
+      setSelectedFileName("");
       setUtrRef("");
       setNote("");
       onSubmitted?.(res.proof);
@@ -221,25 +227,36 @@ export function PaymentScreenshotUploadForm({
       />
 
       {screenshotUrl ? (
-        <div className="relative overflow-hidden rounded-xl border border-emerald-200 bg-slate-50">
-          <img
-            src={screenshotUrl}
-            alt="Payment screenshot preview"
-            className="max-h-52 w-full object-contain bg-slate-950/5"
-          />
-          <div className="absolute top-2 right-2 flex items-center gap-1.5">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-emerald-950 truncate">
+                {selectedFileName || "Payment screenshot attached"}
+              </div>
+              <div className="text-[11px] text-emerald-700">
+                Hidden in portal · Visible only to Admin
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImage}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 shadow-xs hover:bg-slate-50"
+              className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
             >
               Replace
             </button>
             <button
               type="button"
-              onClick={() => setScreenshotUrl("")}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-xs hover:text-red-600"
+              onClick={() => {
+                setScreenshotUrl("");
+                setSelectedFileName("");
+              }}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-white text-slate-600 hover:text-red-600"
               aria-label="Remove screenshot"
             >
               <X className="h-3.5 w-3.5" />
@@ -407,7 +424,6 @@ export function PaymentProofsCard({
 }) {
   const fetchProofs = useServerFn(getClientPaymentProofs);
   const [showUpload, setShowUpload] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [localProofs, setLocalProofs] = useState<PaymentProof[]>(() => readLocalProofs(portalUid));
 
   const {
@@ -482,42 +498,34 @@ export function PaymentProofsCard({
       {proofs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-400">
-            <ImageIcon className="h-5 w-5" />
+            <Lock className="h-5 w-5" />
           </div>
           <div className="text-xs font-medium text-slate-700">
-            No payment screenshots uploaded yet
+            No payment screenshots submitted yet
           </div>
           <div className="text-[11px] text-slate-500">
             Click &ldquo;Upload Screenshot&rdquo; above or upload right after paying via QR code.
+            Screenshots are private to the Admin team.
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {proofs.map((proof) => {
-            const isVerified = proof.status === "verified";
-            const isRejected = proof.status === "rejected";
-            return (
-              <div
-                key={proof.id}
-                className="rounded-xl border border-slate-200/80 bg-[#F7FAFF]/60 p-3 flex gap-3 items-start"
-              >
-                <button
-                  type="button"
-                  onClick={() => setPreviewUrl(proof.screenshot_url)}
-                  className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white"
-                  title="View full screenshot"
+        <div className="space-y-2.5">
+          <div className="rounded-xl border border-blue-100 bg-[#F7FAFF] px-3.5 py-2 text-[11px] text-slate-600 flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 text-[#1565d8] shrink-0" />
+            <span>
+              For privacy, uploaded screenshot images are hidden in the client portal and visible
+              only to our verification team.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {proofs.map((proof) => {
+              const isVerified = proof.status === "verified";
+              const isRejected = proof.status === "rejected";
+              return (
+                <div
+                  key={proof.id}
+                  className="rounded-xl border border-slate-200/80 bg-[#F7FAFF]/60 p-3.5 space-y-1.5"
                 >
-                  <img
-                    src={proof.screenshot_url}
-                    alt={proof.installment_label}
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                  <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-slate-900/70 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ExternalLink className="h-3 w-3" />
-                  </span>
-                </button>
-
-                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-semibold text-slate-900 truncate">
                       {proof.installment_label}
@@ -570,48 +578,18 @@ export function PaymentProofsCard({
                   )}
 
                   <div className="text-[10px] text-slate-400">
+                    Submitted{" "}
                     {new Date(proof.submitted_at).toLocaleString("en-IN", {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
-
-      <AnimatePresence>
-        {previewUrl && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
-            onClick={() => setPreviewUrl(null)}
-          >
-            <div
-              className="relative max-w-2xl w-full rounded-2xl bg-white p-3 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => setPreviewUrl(null)}
-                className="absolute top-2 right-2 z-10 h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center hover:bg-slate-800"
-                aria-label="Close preview"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <img
-                src={previewUrl}
-                alt="Payment screenshot"
-                className="max-h-[78vh] w-full rounded-xl object-contain bg-slate-950"
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   );
 }

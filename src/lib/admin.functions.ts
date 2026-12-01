@@ -104,7 +104,12 @@ export const adminListAllClientLogos = createServerFn({ method: "POST" })
 
 export const adminListAllPayments = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
-  .handler(async ({ data }) => list(data.password, "payments", "created_at", false));
+  .handler(async ({ data }) => {
+    const rows = await list(data.password, "payments", "created_at", false);
+    return rows.filter(
+      (r) => r?.slug !== "__dcw_site_settings__" && r?.slug !== "__dcw_discount_codes__",
+    );
+  });
 
 export const adminListSessions = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; payment_id: string }) => d)

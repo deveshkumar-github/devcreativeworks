@@ -192,12 +192,12 @@ export function ExecutiveHero({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-white shadow-sm"
+      className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-blue-200/90 bg-gradient-to-br from-[#EAF2FF] via-white to-[#FFF1E6] shadow-sm"
     >
       {/* Top bright gradient accent bar */}
       <div className="h-1.5 w-full bg-gradient-to-r from-[#1565d8] via-[#3b82f6] to-[#f97316]" />
 
-      <div className="relative p-4 sm:p-7 space-y-5 sm:space-y-6">
+      <div className="relative p-4 sm:p-7 space-y-4 sm:space-y-6">
         <div className="grid gap-5 lg:grid-cols-12 lg:items-center">
           {/* Left: Prominent Client Logo + Title + Actions */}
           <div className="lg:col-span-7 space-y-4">
@@ -232,7 +232,7 @@ export function ExecutiveHero({
                       Active Workspace
                     </span>
                   )}
-                  <span className="rounded-md bg-slate-50 border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-medium text-slate-600">
+                  <span className="max-w-[150px] sm:max-w-[240px] truncate rounded-md bg-slate-50 border border-slate-200 px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium text-slate-600">
                     {portalUid}
                   </span>
                 </div>

@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
 import { motion } from "motion/react";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
   Info,
+  Loader2,
   MessageCircle,
   QrCode,
   Smartphone,
+  Tag,
   X,
 } from "lucide-react";
+import { validateDiscountCode, type AppliedDiscount } from "@/lib/discount.functions";
 import type { PaymentProof } from "@/lib/portal-meta";
 import { PaymentScreenshotUploadForm } from "./PortalPaymentProofs";
 import { formatINR, type DashNote } from "./portal-types";
@@ -215,6 +220,9 @@ export function QRModal({
   upiName,
   whatsappNumber,
   projectTitle,
+  hasActiveDiscounts = false,
+  initialAppliedDiscount = null,
+  onAppliedDiscountChange,
   onClose,
 }: {
   portalUid: string;
@@ -225,23 +233,83 @@ export function QRModal({
   upiName: string;
   whatsappNumber: string;
   projectTitle: string;
+  hasActiveDiscounts?: boolean;
+  initialAppliedDiscount?: AppliedDiscount | null;
+  onAppliedDiscountChange?: (d: AppliedDiscount | null) => void;
   onClose: () => void;
 }) {
+  const validateDiscountFn = useServerFn(validateDiscountCode);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [submittedProof, setSubmittedProof] = useState<PaymentProof | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [discountInput, setDiscountInput] = useState(initialAppliedDiscount?.code || "");
+  const [applyingDiscount, setApplyingDiscount] = useState(false);
+  const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(() =>
+    initialAppliedDiscount && initialAppliedDiscount.originalAmount === amount
+      ? initialAppliedDiscount
+      : null,
+  );
+
+  // If user pre-applied a discount code in the Payments tab for a different base amount, revalidate cleanly for this QR amount
+  useEffect(() => {
+    let cancelled = false;
+    if (
+      initialAppliedDiscount?.code &&
+      initialAppliedDiscount.originalAmount !== amount &&
+      amount > 0
+    ) {
+      validateDiscountFn({ data: { code: initialAppliedDiscount.code, amount } })
+        .then((res) => {
+          if (!cancelled) setAppliedDiscount(res);
+        })
+        .catch(() => {
+          if (!cancelled) setAppliedDiscount(null);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    initialAppliedDiscount?.code,
+    initialAppliedDiscount?.originalAmount,
+    amount,
+    validateDiscountFn,
+  ]);
+
+  const payableAmount =
+    appliedDiscount && appliedDiscount.originalAmount === amount
+      ? appliedDiscount.finalAmount
+      : amount;
+
+  async function handleApplyDiscount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!discountInput.trim()) return;
+    setApplyingDiscount(true);
+    try {
+      const res = await validateDiscountFn({
+        data: { code: discountInput.trim().toUpperCase(), amount },
+      });
+      setAppliedDiscount(res);
+      onAppliedDiscountChange?.(res);
+      toast.success(`Discount ${res.code} applied (-${formatINR(res.discountAmount)})`);
+    } catch (err) {
+      toast.error((err as Error).message || "Invalid discount code");
+    } finally {
+      setApplyingDiscount(false);
+    }
+  }
 
   const upiUrl = useMemo(() => {
     const params = new URLSearchParams({
       pa: upiId,
       pn: upiName,
-      am: amount.toFixed(2),
+      am: payableAmount.toFixed(2),
       cu: "INR",
       tn: `${projectTitle} - ${label}`.slice(0, 80),
     });
     return `upi://pay?${params.toString()}`;
-  }, [upiId, upiName, amount, label, projectTitle]);
+  }, [upiId, upiName, payableAmount, label, projectTitle]);
 
   useEffect(() => {
     if (canvasRef.current && upiId) {
@@ -253,10 +321,13 @@ export function QRModal({
     }
   }, [upiUrl, upiId]);
 
-  const screenshotSuffix = submittedProof?.screenshot_url
-    ? `%0A*Screenshot:* ${encodeURIComponent(submittedProof.screenshot_url)}${submittedProof.utr_ref ? `%0A*UTR:* ${encodeURIComponent(submittedProof.utr_ref)}` : ""}`
+  const utrSuffix = submittedProof?.utr_ref
+    ? `%0A*UTR:* ${encodeURIComponent(submittedProof.utr_ref)}`
     : "";
-  const whatsappMessage = `Hi Dev Creative Works! I've made a payment.%0A%0A*Project:* ${encodeURIComponent(projectTitle)}%0A*For:* ${encodeURIComponent(label)}%0A*Amount:* ₹${amount.toLocaleString("en-IN")}${screenshotSuffix}%0A%0APlease confirm receipt. Thank you!`;
+  const discountSuffix = appliedDiscount
+    ? `%0A*Discount Code:* ${encodeURIComponent(appliedDiscount.code)} (-₹${appliedDiscount.discountAmount.toLocaleString("en-IN")})`
+    : "";
+  const whatsappMessage = `Hi Dev Creative Works! I've made a payment.%0A%0A*Project:* ${encodeURIComponent(projectTitle)}%0A*For:* ${encodeURIComponent(label)}%0A*Amount:* ₹${payableAmount.toLocaleString("en-IN")}${discountSuffix}${utrSuffix}%0A%0APlease confirm receipt. Thank you!`;
   const whatsappUrl = `https://wa.me/${whatsappNumber.replace(/\D/g, "")}?text=${whatsappMessage}`;
 
   return (
@@ -279,8 +350,15 @@ export function QRModal({
         <div className="px-6 pt-4 sm:pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div>
             <div className="text-[11px] font-medium text-slate-500">Pay via UPI</div>
-            <div className="text-2xl font-semibold text-slate-900 tabular-nums mt-0.5">
-              {formatINR(amount)}
+            <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
+              <div className="text-2xl font-semibold text-slate-900 tabular-nums">
+                {formatINR(payableAmount)}
+              </div>
+              {appliedDiscount && payableAmount < amount && (
+                <span className="text-xs font-medium text-slate-400 line-through tabular-nums">
+                  {formatINR(amount)}
+                </span>
+              )}
             </div>
             <div className="text-xs text-slate-500 mt-0.5 truncate max-w-[240px]">{label}</div>
           </div>
@@ -350,6 +428,54 @@ export function QRModal({
               </div>
             )}
 
+            {(hasActiveDiscounts || appliedDiscount) && (
+              <div className="mt-3">
+                {appliedDiscount ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-emerald-900">
+                      <span className="font-mono font-bold">{appliedDiscount.code}</span> ·{" "}
+                      <strong className="text-emerald-700">
+                        -{formatINR(appliedDiscount.discountAmount)} off
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedDiscount(null);
+                        onAppliedDiscountChange?.(null);
+                        setDiscountInput("");
+                      }}
+                      className="text-[11px] font-semibold text-slate-600 hover:text-red-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleApplyDiscount} className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <Tag className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-orange-500" />
+                      <input
+                        type="text"
+                        value={discountInput}
+                        onChange={(e) =>
+                          setDiscountInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))
+                        }
+                        placeholder="Discount code"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 py-1.5 text-xs font-mono uppercase text-slate-900 placeholder:font-sans placeholder:normal-case focus:border-blue-500 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={applyingDiscount || !discountInput.trim()}
+                      className="h-8 rounded-lg bg-slate-900 px-3 text-[11px] font-semibold text-white hover:bg-blue-600 disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      {applyingDiscount ? <Loader2 className="h-3 w-3 animate-spin" /> : "Apply"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
             <div className="mt-4 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs text-slate-500 text-center">
               After completing payment, tap below to upload your payment screenshot.
             </div>
@@ -369,15 +495,9 @@ export function QRModal({
             </div>
             <h3 className="text-base font-semibold text-slate-900">Payment Screenshot Submitted</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Your receipt has been uploaded and attached to your portal for quick verification.
+              Your payment screenshot has been securely delivered to our Admin verification team.
+              (Hidden in the client portal for privacy.)
             </p>
-            <div className="mt-3 overflow-hidden rounded-xl border border-emerald-200 bg-slate-50">
-              <img
-                src={submittedProof.screenshot_url}
-                alt="Uploaded payment proof"
-                className="max-h-40 w-full object-contain bg-slate-950/5"
-              />
-            </div>
             <a
               href={whatsappUrl}
               target="_blank"
@@ -414,7 +534,12 @@ export function QRModal({
               portalUid={portalUid}
               presetInstallmentId={installmentId ?? null}
               presetLabel={label}
-              presetAmount={amount}
+              presetAmount={payableAmount}
+              presetNote={
+                appliedDiscount
+                  ? `Discount ${appliedDiscount.code} (-${formatINR(appliedDiscount.discountAmount)} off ${formatINR(amount)})`
+                  : ""
+              }
               lockTarget
               compact
               onSubmitted={(proof) => setSubmittedProof(proof)}

@@ -11,6 +11,14 @@ import {
 type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
 type SessionRow = Database["public"]["Tables"]["sessions"]["Row"];
 
+function redactProofForClient(p: PaymentProof): PaymentProof {
+  return { ...p, screenshot_url: "" };
+}
+
+function redactProofsForClient(list: PaymentProof[]): PaymentProof[] {
+  return list.map(redactProofForClient);
+}
+
 export type ClientPortalData = Omit<PaymentRow, "dashboard_notes"> & {
   portal_uid: string;
   referral_code: string;
@@ -39,7 +47,7 @@ async function attachSessions(row: PaymentRow): Promise<ClientPortalData> {
     referral_code: referralCode,
     referral_created_at: referralCreatedAt,
     journey_stages: journeyStages,
-    payment_proofs: paymentProofs,
+    payment_proofs: redactProofsForClient(paymentProofs),
     dashboard_notes: visibleNotes,
     sessions: sessions ?? [],
   };
@@ -57,7 +65,9 @@ export const getPaymentBySlug = createServerFn({ method: "GET" })
       .eq("status", "active")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!row) return null;
+    if (!row || row.slug === "__dcw_site_settings__" || row.slug === "__dcw_discount_codes__") {
+      return null;
+    }
     return attachSessions(row);
   });
 
@@ -73,6 +83,7 @@ export const getPaymentByUid = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const target = data.uid.trim();
     const match = (rows ?? []).find((r) => {
+      if (r.slug === "__dcw_site_settings__" || r.slug === "__dcw_discount_codes__") return false;
       const { portalUid } = extractPortalData(r as unknown as Record<string, unknown>);
       return portalUid === target || r.id === target || r.slug === target;
     });
@@ -81,10 +92,11 @@ export const getPaymentByUid = createServerFn({ method: "GET" })
   });
 
 export const clientPortalLogin = createServerFn({ method: "POST" })
-  .inputValidator((d: { phone: string }) => d)
+  .inputValidator((d: { phone: string; inviteCode: string; acceptedTerms?: boolean }) => d)
   .handler(async ({ data }) => {
-    const clean = normalizePhone(data.phone || "");
-    if (clean.length < 7) {
+    const cleanPhone = normalizePhone(data.phone || "");
+    const cleanInvite = (data.inviteCode || "").trim().toUpperCase();
+    if (!data.acceptedTerms || cleanPhone.length < 7 || cleanInvite.length < 4) {
       return {
         authorized: false as const,
         portals: [] as Array<{ uid: string; title: string; logo_url: string | null; slug: string }>,
@@ -101,8 +113,13 @@ export const clientPortalLogin = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const matched = (rows ?? []).filter((r) => {
-      const { clientPhones } = extractPortalData(r as unknown as Record<string, unknown>);
-      return clientPhones.some((p) => phoneMatches(clean, p));
+      if (r.slug === "__dcw_site_settings__" || r.slug === "__dcw_discount_codes__") return false;
+      const { clientPhones, inviteCode } = extractPortalData(
+        r as unknown as Record<string, unknown>,
+      );
+      const phoneOk = clientPhones.some((p) => phoneMatches(cleanPhone, p));
+      const inviteOk = inviteCode.trim().toUpperCase() === cleanInvite;
+      return phoneOk && inviteOk;
     });
 
     if (matched.length === 0) {
@@ -140,7 +157,9 @@ export const getClientPaymentProofs = createServerFn({ method: "GET" })
       return meta.portalUid === target || r.id === target || r.slug === target;
     });
     if (!match) return [];
-    return extractPortalData(match as unknown as Record<string, unknown>).paymentProofs;
+    return redactProofsForClient(
+      extractPortalData(match as unknown as Record<string, unknown>).paymentProofs,
+    );
   });
 
 export const submitClientPaymentProof = createServerFn({ method: "POST" })
@@ -202,8 +221,8 @@ export const submitClientPaymentProof = createServerFn({ method: "POST" })
     if (!rpcErr && Array.isArray(rpcProofs)) {
       return {
         ok: true,
-        proof,
-        proofs: rpcProofs as PaymentProof[],
+        proof: redactProofForClient(proof),
+        proofs: redactProofsForClient(rpcProofs as PaymentProof[]),
         savedViaFallback: false,
       };
     }
@@ -222,8 +241,8 @@ export const submitClientPaymentProof = createServerFn({ method: "POST" })
 
     return {
       ok: true,
-      proof,
-      proofs: [proof, ...meta.paymentProofs],
+      proof: redactProofForClient(proof),
+      proofs: redactProofsForClient([proof, ...meta.paymentProofs]),
       savedViaFallback: true,
     };
   });

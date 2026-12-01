@@ -32,6 +32,7 @@ export type PaymentProof = {
 
 export type PortalMeta = {
   portal_uid?: string;
+  invite_code?: string;
   client_phones?: string[];
   referral_code?: string;
   referral_created_at?: string;
@@ -65,17 +66,77 @@ export function parsePhoneList(raw: string): string[] {
     .filter(Boolean);
 }
 
-/** Generate a clean, unique, human-friendly UID (e.g., "dcw-8f3k2m9p"). */
+const UID_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const UID_LOWER = "abcdefghijklmnopqrstuvwxyz";
+const UID_DIGITS = "0123456789";
+const UID_SYMBOLS = "-_~";
+const UID_ALL = UID_UPPER + UID_LOWER + UID_DIGITS + UID_SYMBOLS;
+
+function randomIndex(max: number): number {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
+/** Generate a long (~56 char), unguessable portal UID containing mixed uppercase, lowercase, digits, and URL-safe symbols. */
 export function generatePortalUid(seed?: string): string {
-  const cleanSeed = (seed || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(0, 6);
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().replace(/-/g, "").slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
-  return cleanSeed ? `${cleanSeed}-${rand}` : `cp-${rand}`;
+  const cleanSeed = (seed || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+
+  // Guarantee at least 2 characters from every character class (upper, lower, digit, symbol)
+  const chars: string[] = [
+    UID_UPPER[randomIndex(UID_UPPER.length)],
+    UID_UPPER[randomIndex(UID_UPPER.length)],
+    UID_LOWER[randomIndex(UID_LOWER.length)],
+    UID_LOWER[randomIndex(UID_LOWER.length)],
+    UID_DIGITS[randomIndex(UID_DIGITS.length)],
+    UID_DIGITS[randomIndex(UID_DIGITS.length)],
+    UID_SYMBOLS[randomIndex(UID_SYMBOLS.length)],
+    UID_SYMBOLS[randomIndex(UID_SYMBOLS.length)],
+  ];
+
+  const targetBodyLength = 48;
+  while (chars.length < targetBodyLength) {
+    chars.push(UID_ALL[randomIndex(UID_ALL.length)]);
+  }
+
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = randomIndex(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+
+  const body = chars.join("");
+  return cleanSeed ? `${cleanSeed}_${body}` : `DCW_${body}`;
+}
+
+const INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** Generate a 4-letter uppercase automatic invite code (e.g., "ERXY"). */
+export function generateInviteCode(): string {
+  let code = "";
+  for (let i = 0; i < 4; i += 1) {
+    code += INVITE_ALPHABET[Math.floor(Math.random() * INVITE_ALPHABET.length)];
+  }
+  return code;
+}
+
+/** Deterministic 4-letter fallback invite code for existing portals that do not have one saved yet. */
+export function deriveInviteCode(row: Record<string, unknown>): string {
+  const seed = String(row.id || row.slug || row.title || "dcw");
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let code = "";
+  let state = hash >>> 0;
+  for (let i = 0; i < 4; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    code += INVITE_ALPHABET[state % INVITE_ALPHABET.length];
+  }
+  return code;
 }
 
 export type NoteItem = {
@@ -92,6 +153,7 @@ export type NoteItem = {
  */
 export function extractPortalData(row: Record<string, unknown>): {
   portalUid: string;
+  inviteCode: string;
   clientPhones: string[];
   referralCode: string;
   referralCreatedAt: string;
@@ -134,6 +196,11 @@ export function extractPortalData(row: Record<string, unknown>): {
     (typeof meta.portal_uid === "string" && meta.portal_uid.trim()) ||
     (typeof row.id === "string" ? row.id : "");
 
+  const inviteCode =
+    (typeof row.invite_code === "string" && row.invite_code.trim().toUpperCase()) ||
+    (typeof meta.invite_code === "string" && meta.invite_code.trim().toUpperCase()) ||
+    deriveInviteCode(row);
+
   const referralCode =
     (typeof row.referral_code === "string" && row.referral_code.trim().toUpperCase()) ||
     (typeof meta.referral_code === "string" && meta.referral_code.trim().toUpperCase()) ||
@@ -156,6 +223,7 @@ export function extractPortalData(row: Record<string, unknown>): {
 
   return {
     portalUid,
+    inviteCode,
     clientPhones,
     referralCode,
     referralCreatedAt,
@@ -181,6 +249,7 @@ export function packPortalNotes(
       title: META_MARKER,
       body: JSON.stringify({
         portal_uid: meta.portal_uid || undefined,
+        invite_code: meta.invite_code || undefined,
         client_phones: (meta.client_phones || []).filter(Boolean),
         referral_code: meta.referral_code || undefined,
         referral_created_at: meta.referral_created_at || undefined,

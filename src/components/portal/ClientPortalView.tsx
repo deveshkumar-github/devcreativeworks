@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowLeft,
   Check,
   ChevronRight,
   Command,
   Copy,
-  FileText,
   Gift,
-  Info,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
   Menu,
   MessageCircle,
   Printer,
-  Route,
   Search,
   ShieldCheck,
   Sparkles,
@@ -28,7 +28,6 @@ import type { ClientPortalData } from "@/lib/payments.functions";
 import {
   countPages,
   formatINR,
-  type DashNote,
   type DashPage,
   type Installment,
   type MeetSession,
@@ -36,18 +35,18 @@ import {
 } from "./portal-types";
 import { ExecutiveHero, PortalCommandModal } from "./PortalAdvancedHeader";
 import {
+  DiscountCodeCard,
   LaunchCard,
   LockedPaymentBanner,
   PaymentScheduleCard,
   PaymentSummaryCard,
 } from "./PortalOverview";
-import { NotesListCard, PortalDashboard } from "./PortalDashboard";
+import { getActiveDiscountMeta, type AppliedDiscount } from "@/lib/discount.functions";
+import { PortalDashboard } from "./PortalDashboard";
 import { PortalSessions } from "./PortalSessions";
 import { PortalReferrals } from "./PortalReferrals";
-import { PortalJourneyRoadmap } from "./PortalJourneyRoadmap";
 import { PaymentProofModal, PaymentProofsCard } from "./PortalPaymentProofs";
-import { CustomAmountModal, ImportantNotesModal, QRModal } from "./PortalModals";
-import { normalizeJourneyStages } from "@/lib/journey-meta";
+import { CustomAmountModal, QRModal } from "./PortalModals";
 
 export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   const installments: Installment[] = Array.isArray(payment.installments)
@@ -76,7 +75,15 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
 
   const [selected, setSelected] = useState<Installment | null>(null);
   const [proofModalInst, setProofModalInst] = useState<Installment | null>(null);
+  const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const [customStep, setCustomStep] = useState<"input" | "qr" | null>(null);
+
+  const fetchDiscountMeta = useServerFn(getActiveDiscountMeta);
+  const { data: discountMeta } = useQuery({
+    queryKey: ["discount-availability"],
+    queryFn: () => fetchDiscountMeta(),
+    refetchInterval: 30000,
+  });
   const [customAmount, setCustomAmount] = useState("");
   const [copied, setCopied] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -84,15 +91,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const paymentLocked = !!payment.payment_locked;
-  const notes: DashNote[] = Array.isArray(payment.dashboard_notes) ? payment.dashboard_notes : [];
-
-  const noteKey = `dcw-notes-agreed-${payment.portal_uid || payment.slug}`;
-  const [showNotes, setShowNotes] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (notes.length === 0) return;
-    if (!window.localStorage.getItem(noteKey)) setShowNotes(true);
-  }, [noteKey, notes.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,15 +106,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  const agreeNotes = () => {
-    try {
-      window.localStorage.setItem(noteKey, new Date().toISOString());
-    } catch {
-      /* ignore */
-    }
-    setShowNotes(false);
-  };
 
   const now = Date.now();
   const upcomingSessions = sessions.filter(
@@ -147,24 +136,11 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         ]
       : []),
     {
-      id: "roadmap",
-      label: "Journey Roadmap",
-      shortLabel: "Journey",
-      icon: Route,
-    },
-    {
       id: "sessions",
       label: "Meetings",
       shortLabel: "Meets",
       icon: Video,
       badge: upcomingSessions.length > 0 ? upcomingSessions.length : undefined,
-    },
-    {
-      id: "notes",
-      label: "Terms & Notes",
-      shortLabel: "Terms",
-      icon: FileText,
-      badge: notes.length > 0 ? notes.length : undefined,
     },
     {
       id: "referrals",
@@ -193,6 +169,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   const selectTab = (next: PortalTab) => {
     setTab(next);
     setMobileMenuOpen(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const sidebarContent = (
@@ -281,40 +260,65 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
+          const isReferrals = t.id === "referrals";
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => selectTab(t.id)}
               className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                active ? "text-white" : "text-slate-600 hover:bg-blue-50/70 hover:text-[#1565d8]"
+                active
+                  ? "text-white"
+                  : isReferrals
+                    ? "border border-orange-200/80 bg-gradient-to-r from-orange-50/90 via-pink-50/75 to-amber-50/90 text-orange-700 hover:border-orange-300"
+                    : "text-slate-600 hover:bg-blue-50/70 hover:text-[#1565d8]"
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="portalSidebarPill"
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#1565d8] to-[#2563eb] shadow-xs"
+                  className={`absolute inset-0 rounded-xl shadow-xs ${
+                    isReferrals
+                      ? "bg-gradient-to-r from-[#f97316] via-[#ec4899] to-[#8b5cf6]"
+                      : "bg-gradient-to-r from-[#1565d8] to-[#2563eb]"
+                  }`}
                 />
               )}
               <span className="relative z-10 inline-flex items-center gap-2.5 min-w-0">
                 <span
                   className={`h-7 w-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110 group-hover:rotate-3 ${
-                    active ? "bg-white/20 text-white" : "bg-blue-50 text-[#1565d8]"
+                    active
+                      ? "bg-white/20 text-white"
+                      : isReferrals
+                        ? "bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white shadow-2xs"
+                        : "bg-blue-50 text-[#1565d8]"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="truncate">{t.label}</span>
               </span>
-              {typeof t.badge === "number" && (
+              {isReferrals ? (
                 <span
-                  className={`relative z-10 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-                    active ? "bg-white/25 text-white" : "bg-[#f97316] text-white"
+                  className={`relative z-10 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                    active
+                      ? "bg-white/25 text-white"
+                      : "bg-gradient-to-r from-[#f97316] to-[#ec4899] text-white shadow-2xs"
                   }`}
                 >
-                  {t.badge}
+                  <Sparkles className="h-2.5 w-2.5" /> Perks
                 </span>
+              ) : (
+                typeof t.badge === "number" && (
+                  <span
+                    className={`relative z-10 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active ? "bg-white/25 text-white" : "bg-[#f97316] text-white"
+                    }`}
+                  >
+                    {t.badge}
+                  </span>
+                )
               )}
             </button>
           );
@@ -346,15 +350,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
 
       {/* Sidebar Footer Actions */}
       <div className="border-t border-slate-100 p-3 space-y-1.5 shrink-0">
-        {notes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => selectTab("notes")}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 hover:bg-blue-50/60 hover:text-[#1565d8] transition"
-          >
-            <Info className="h-3.5 w-3.5 text-[#1565d8]" /> Project terms &amp; notes ({notes.length})
-          </button>
-        )}
         <button
           type="button"
           onClick={() => {
@@ -384,9 +379,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         </a>
         <Link
           to="/client-portal"
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-700 transition"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium text-slate-500 hover:bg-rose-50/70 hover:text-rose-600 transition"
         >
-          <LogOut className="h-3 w-3" /> Switch portal
+          <LogOut className="h-3 w-3" /> Logout
         </Link>
       </div>
     </div>
@@ -415,7 +410,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", stiffness: 360, damping: 34 }}
-              className="w-[290px] max-w-[85vw] h-full shadow-2xl"
+              className="w-[290px] max-w-[85vw] h-full rounded-r-3xl overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               {sidebarContent}
@@ -504,7 +499,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+152px)] lg:pb-14 space-y-5 sm:space-y-6">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] lg:pb-14 space-y-5 sm:space-y-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
@@ -512,10 +507,97 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="space-y-6"
+              className="space-y-5 sm:space-y-6"
             >
+              {tab !== "all" && (
+                <div className="lg:hidden flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectTab("all")}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-2xs active:scale-95 transition hover:text-[#1565d8]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Command Hub
+                  </button>
+                </div>
+              )}
+
               {tab === "all" && (
                 <>
+                  {/* Mobile Quick-Jump Bento Navigation */}
+                  <div className="lg:hidden grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => selectTab("overview")}
+                      className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                    >
+                      <span className="h-9 w-9 rounded-xl bg-blue-50 text-[#1565d8] flex items-center justify-center shrink-0">
+                        <Wallet className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900">Payments</div>
+                        <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                          {remaining > 0 ? `${formatINR(remaining)} left` : "Settled 100%"}
+                        </div>
+                      </div>
+                    </button>
+
+                    {payment.dashboard_enabled && (
+                      <button
+                        type="button"
+                        onClick={() => selectTab("dashboard")}
+                        className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                      >
+                        <span className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                          <LayoutDashboard className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900">Deliverables</div>
+                          <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                            {scopePct}% complete
+                          </div>
+                        </div>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => selectTab("sessions")}
+                      className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                    >
+                      <span className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <Video className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900">Meetings</div>
+                        <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                          {upcomingSessions.length > 0
+                            ? `${upcomingSessions.length} upcoming`
+                            : "View schedule"}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => selectTab("referrals")}
+                      className={`flex items-center gap-2.5 rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-pink-50/70 to-amber-50 p-3 text-left shadow-2xs active:scale-[0.98] transition ${
+                        !payment.dashboard_enabled ? "col-span-2" : ""
+                      }`}
+                    >
+                      <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white flex items-center justify-center shrink-0 shadow-2xs">
+                        <Gift className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-orange-800 flex items-center gap-1">
+                          My Referrals <Sparkles className="h-3 w-3 text-pink-500 shrink-0" />
+                        </div>
+                        <div className="text-[11px] font-medium text-orange-700/80 truncate">
+                          Rewards &amp; Perks
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+
                   <ExecutiveHero
                     title={payment.title}
                     logoUrl={payment.logo_url}
@@ -541,7 +623,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                       setCustomStep(null);
                       setSelected(inst);
                     }}
-                    onNavigate={setTab}
+                    onNavigate={selectTab}
                   />
 
                   {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
@@ -562,7 +644,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                         <PortalDashboard
                           title={payment.dashboard_title || `${payment.title} Deliverables`}
                           pages={pages}
-                          notes={notes}
+                          notes={[]}
                           showNotes={false}
                           columns={2}
                         />
@@ -570,57 +652,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                     </div>
 
                     <div className="lg:col-span-5 space-y-6">
-                      <button
-                        type="button"
-                        onClick={() => setTab("roadmap")}
-                        className="w-full text-left rounded-2xl border border-blue-100 bg-white p-5 shadow-xs hover:border-blue-300 transition group"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#1565d8] border border-blue-100 group-hover:scale-105 transition-transform">
-                              <Route className="h-4 w-4" />
-                            </span>
-                            <div>
-                              <div className="text-sm font-semibold text-slate-900">
-                                5-Stage Journey Roadmap
-                              </div>
-                              <div className="text-xs text-slate-500">
-                                {
-                                  normalizeJourneyStages(payment.journey_stages).filter(
-                                    (s) => s.status === "completed",
-                                  ).length
-                                }{" "}
-                                of 5 stages completed ·{" "}
-                                {
-                                  normalizeJourneyStages(payment.journey_stages).filter(
-                                    (s) => !s.locked,
-                                  ).length
-                                }{" "}
-                                unlocked
-                              </div>
-                            </div>
-                          </div>
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1565d8]">
-                            Open <ChevronRight className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <div className="mt-3.5 grid grid-cols-5 gap-1.5">
-                          {normalizeJourneyStages(payment.journey_stages).map((st) => (
-                            <div
-                              key={st.key}
-                              title={`${st.title} (${st.locked ? "Locked" : st.status})`}
-                              className={`h-2 rounded-full transition-colors ${
-                                st.status === "completed"
-                                  ? "bg-emerald-500"
-                                  : !st.locked
-                                    ? "bg-blue-500"
-                                    : "bg-slate-200"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </button>
-
                       <LaunchCard launchAt={launchAt} />
 
                       <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
@@ -645,6 +676,15 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
 
                   {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
 
+                  {discountMeta?.hasActiveCodes && remaining > 0 && !paymentLocked && (
+                    <DiscountCodeCard
+                      payableAmount={remaining}
+                      appliedDiscount={appliedDiscount}
+                      onApply={setAppliedDiscount}
+                      onClear={() => setAppliedDiscount(null)}
+                    />
+                  )}
+
                   <PaymentScheduleCard
                     installments={installments}
                     paymentLocked={paymentLocked}
@@ -668,19 +708,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                 <PortalDashboard
                   title={payment.dashboard_title || `${payment.title} Deliverables`}
                   pages={pages}
-                  notes={notes}
+                  notes={[]}
                   showNotes={false}
                   columns={2}
-                />
-              )}
-
-              {tab === "notes" && <NotesListCard notes={notes} standalone />}
-
-              {tab === "roadmap" && (
-                <PortalJourneyRoadmap
-                  portalUid={payment.portal_uid || payment.id}
-                  initialStages={normalizeJourneyStages(payment.journey_stages)}
-                  clientName={payment.title}
                 />
               )}
 
@@ -700,51 +730,40 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         </main>
       </div>
 
-      {/* ===== MOBILE & TABLET FLOATING PAY PILL ===== */}
-      {remaining > 0 && !paymentLocked && (tab === "all" || tab === "overview") && (
-        <div className="portal-no-print lg:hidden fixed bottom-[calc(env(safe-area-inset-bottom)+78px)] inset-x-0 z-30 px-3 pointer-events-none">
-          <div className="mx-auto max-w-md flex items-center gap-2 rounded-2xl border border-blue-100 bg-white/95 backdrop-blur-md p-1.5 shadow-md pointer-events-auto">
-            <button
-              type="button"
-              onClick={openPayRemaining}
-              className="flex-1 h-10 rounded-xl bg-gradient-to-r from-[#1565d8] to-[#2563eb] text-xs font-semibold text-white active:scale-[0.98] transition tabular-nums"
-            >
-              Pay remaining · {formatINR(remaining)}
-            </button>
-            <button
-              type="button"
-              onClick={openPayCustom}
-              className="h-10 rounded-xl border border-blue-200 bg-white px-3.5 text-xs font-semibold text-[#1565d8] active:scale-[0.98] transition"
-            >
-              Custom
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===== MOBILE & TABLET FLOATING APP DOCK ===== */}
+      {/* ===== MOBILE & TABLET BOTTOM APP DOCK ===== */}
       <nav
         aria-label="Portal Navigation"
-        className="portal-no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-2.5 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-1 pointer-events-none"
+        className="portal-no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-1.5 pointer-events-none"
       >
-        <div className="mx-auto max-w-2xl flex items-stretch overflow-x-auto no-scrollbar snap-x h-[62px] rounded-2xl border border-blue-100 bg-white/95 backdrop-blur-md p-1 shadow-lg pointer-events-auto gap-0.5">
+        <div className="mx-auto max-w-md grid grid-flow-col auto-cols-fr items-stretch h-[64px] rounded-2xl border border-blue-100/90 bg-white/95 backdrop-blur-md p-1 shadow-xl pointer-events-auto gap-1">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
+            const isReferrals = t.id === "referrals";
             return (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setTab(t.id)}
-                className={`relative flex-1 min-w-[56px] snap-start flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${
-                  active ? "text-[#1565d8]" : "text-slate-500 hover:text-slate-800"
+                onClick={() => selectTab(t.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${
+                  active
+                    ? isReferrals
+                      ? "text-orange-600"
+                      : "text-[#1565d8]"
+                    : isReferrals
+                      ? "text-orange-600/90 hover:text-orange-700"
+                      : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="portalMobileDockPill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-blue-50/90 border border-blue-100"
+                    className={`absolute inset-0 rounded-xl border ${
+                      isReferrals
+                        ? "bg-gradient-to-br from-orange-50 via-pink-50 to-amber-50 border-orange-200"
+                        : "bg-blue-50/90 border-blue-100"
+                    }`}
                   />
                 )}
                 <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
@@ -754,6 +773,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                         active ? "scale-110" : ""
                       }`}
                     />
+                    {isReferrals && (
+                      <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-gradient-to-r from-[#f97316] to-[#ec4899] ring-2 ring-white animate-pulse" />
+                    )}
                     {typeof t.badge === "number" && (
                       <span className="absolute -top-1.5 -right-2 h-4 min-w-4 rounded-full bg-[#f97316] px-1 text-[9px] font-bold text-white flex items-center justify-center tabular-nums">
                         {t.badge}
@@ -777,7 +799,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         installments={installments}
         pages={pages}
         sessions={sessions}
-        onSelectTab={setTab}
+        onSelectTab={selectTab}
         onPayInstallment={(inst) => {
           setCustomStep(null);
           setSelected(inst);
@@ -786,14 +808,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
       />
 
       <AnimatePresence>
-        {showNotes && notes.length > 0 && (
-          <ImportantNotesModal
-            key="notes"
-            notes={notes}
-            projectTitle={payment.title}
-            onAgree={agreeNotes}
-          />
-        )}
         {customStep === "input" && !selected && (
           <CustomAmountModal
             key="custom"
@@ -817,6 +831,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
             upiName={payment.upi_name || "Dev Creative Works"}
             whatsappNumber={whatsappNumber}
             projectTitle={payment.title}
+            hasActiveDiscounts={!!discountMeta?.hasActiveCodes}
+            initialAppliedDiscount={appliedDiscount}
+            onAppliedDiscountChange={setAppliedDiscount}
             onClose={() => {
               setSelected(null);
               setCustomStep(null);

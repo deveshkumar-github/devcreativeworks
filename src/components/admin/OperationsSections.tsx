@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,14 +10,26 @@ import {
   adminListReferrals,
   adminUpsert,
 } from "@/lib/admin.functions";
+import {
+  adminGetSiteSettings,
+  adminSaveSiteSettings,
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettings,
+} from "@/lib/site-settings.functions";
 import { toast } from "sonner";
 import {
   ArrowRight,
   Briefcase,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
   Gift,
+  Globe,
   Inbox,
   Layers,
+  Loader2,
   MessageCircle,
+  Save,
   Users,
   Wallet,
 } from "lucide-react";
@@ -46,6 +58,49 @@ export function OverviewTab({
   const listPayments = useServerFn(adminListAllPayments);
   const listContacts = useServerFn(adminListContacts);
   const listReferrals = useServerFn(adminListReferrals);
+  const getSite = useServerFn(adminGetSiteSettings);
+  const saveSite = useServerFn(adminSaveSiteSettings);
+  const qc = useQueryClient();
+
+  const { data: siteSettings } = useQuery({
+    queryKey: ["admin-site-settings"],
+    queryFn: () => getSite({ data: { password } }),
+  });
+
+  const currentSite = siteSettings ?? DEFAULT_SITE_SETTINGS;
+  const [csHeadline, setCsHeadline] = useState(currentSite.headline);
+  const [csSubheadline, setCsSubheadline] = useState(currentSite.subheadline);
+
+  useEffect(() => {
+    if (siteSettings) {
+      setCsHeadline(siteSettings.headline);
+      setCsSubheadline(siteSettings.subheadline);
+    }
+  }, [siteSettings]);
+
+  const updateSiteMutation = useMutation({
+    mutationFn: (next: { comingSoonEnabled: boolean; headline?: string; subheadline?: string }) =>
+      saveSite({
+        data: {
+          password,
+          comingSoonEnabled: next.comingSoonEnabled,
+          headline: next.headline ?? csHeadline,
+          subheadline: next.subheadline ?? csSubheadline,
+        },
+      }),
+    onSuccess: (saved: SiteSettings) => {
+      qc.setQueryData(["admin-site-settings"], saved);
+      qc.setQueryData(["site-settings"], saved);
+      qc.invalidateQueries({ queryKey: ["admin-site-settings"] });
+      qc.invalidateQueries({ queryKey: ["site-settings"] });
+      toast.success(
+        saved.comingSoonEnabled
+          ? "Coming Soon mode ENABLED on main website"
+          : "Coming Soon mode DISABLED — main website is Live!",
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const { data: projects } = useQuery({
     queryKey: ["admin-projects"],
@@ -106,6 +161,129 @@ export function OverviewTab({
         <p className="mt-0.5 text-sm text-slate-500">
           Real-time snapshot of your portfolio, client payments, leads, and referrals.
         </p>
+      </div>
+
+      {/* Main Website Coming Soon / Revamp Visibility Switch */}
+      <div
+        className={`rounded-xl border p-4 sm:p-5 space-y-4 ${
+          currentSite.comingSoonEnabled
+            ? "border-orange-200 bg-orange-50/40"
+            : "border-emerald-200 bg-emerald-50/35"
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div
+              className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                currentSite.comingSoonEnabled
+                  ? "border-orange-200 bg-orange-100 text-orange-700"
+                  : "border-emerald-200 bg-emerald-100 text-emerald-700"
+              }`}
+            >
+              {currentSite.comingSoonEnabled ? (
+                <Clock className="h-5 w-5" />
+              ) : (
+                <Globe className="h-5 w-5" />
+              )}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Main Website Visibility (Coming Soon Mode)
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    currentSite.comingSoonEnabled
+                      ? "bg-orange-100 text-orange-800"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  {currentSite.comingSoonEnabled ? "COMING SOON ACTIVE" : "LIVE WEBSITE"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {currentSite.comingSoonEnabled
+                  ? "Visitors on `/` see the Coming Soon revamp screen. Client Portal (`/client-portal`) remains fully accessible."
+                  : "Main agency website (`/`) is publicly visible to all visitors."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Preview `/`
+            </a>
+            <button
+              type="button"
+              disabled={updateSiteMutation.isPending}
+              onClick={() =>
+                updateSiteMutation.mutate({ comingSoonEnabled: !currentSite.comingSoonEnabled })
+              }
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white transition disabled:opacity-60 ${
+                currentSite.comingSoonEnabled
+                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  : "bg-orange-600 hover:bg-orange-700"
+              }`}
+            >
+              {updateSiteMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : currentSite.comingSoonEnabled ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <Clock className="h-3.5 w-3.5" />
+              )}
+              {currentSite.comingSoonEnabled ? "Disable (Go Live)" : "Enable Coming Soon"}
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-200/70 grid sm:grid-cols-12 gap-3 items-end">
+          <div className="sm:col-span-4">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Coming Soon Headline
+            </label>
+            <input
+              type="text"
+              value={csHeadline}
+              onChange={(e) => setCsHeadline(e.target.value)}
+              placeholder="We are revamping our website"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+            />
+          </div>
+          <div className="sm:col-span-6">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Subheadline Message
+            </label>
+            <input
+              type="text"
+              value={csSubheadline}
+              onChange={(e) => setCsSubheadline(e.target.value)}
+              placeholder="A fresh new digital experience is launching soon..."
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="button"
+              disabled={updateSiteMutation.isPending}
+              onClick={() =>
+                updateSiteMutation.mutate({
+                  comingSoonEnabled: currentSite.comingSoonEnabled,
+                  headline: csHeadline,
+                  subheadline: csSubheadline,
+                })
+              }
+              className="w-full inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 text-xs font-medium text-white hover:bg-slate-800 transition disabled:opacity-60"
+            >
+              <Save className="h-3.5 w-3.5" /> Save Copy
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

@@ -7,12 +7,10 @@ export const Route = createFileRoute("/refer/$code")({
     const resolved = await resolveReferralCode({ data: { code: params.code } });
     return { resolved };
   },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       {
-        title: loaderData?.resolved?.valid
-          ? `Invited by ${loaderData.resolved.referrerClientName} — Dev Creative Works`
-          : "Business Referral Registration — Dev Creative Works",
+        title: "Business Enquiry — Dev Creative Works",
       },
       {
         name: "description",
