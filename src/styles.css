@@ -152,7 +152,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
@@ -178,24 +183,47 @@
 }
 
 @keyframes blob-float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(30px, -40px) scale(1.08); }
-  66% { transform: translate(-25px, 25px) scale(0.94); }
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(30px, -40px) scale(1.08);
+  }
+  66% {
+    transform: translate(-25px, 25px) scale(0.94);
+  }
 }
 @keyframes blob-float-slow {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-40px, 30px) scale(1.1); }
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-40px, 30px) scale(1.1);
+  }
 }
 @keyframes grid-pan {
-  0% { background-position: 0 0; }
-  100% { background-position: 60px 60px; }
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 60px 60px;
+  }
 }
 @keyframes spin-slow {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 @keyframes drift-y {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-18px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-18px);
+  }
 }
 
 @utility animate-blob {
@@ -216,68 +244,122 @@
 
 @utility bg-grid {
   background-image:
-    linear-gradient(to right, rgba(21,101,216,0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(21,101,216,0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(21, 101, 216, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21, 101, 216, 0.07) 1px, transparent 1px);
   background-size: 60px 60px;
 }
 @utility bg-dots {
-  background-image: radial-gradient(rgba(21,101,216,0.18) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(21, 101, 216, 0.18) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
 @keyframes wave-x {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
 @keyframes float-up {
-  0% { transform: translateY(100vh) scale(0.4); opacity: 0; }
-  10% { opacity: 0.6; }
-  100% { transform: translateY(-20vh) scale(1); opacity: 0; }
+  0% {
+    transform: translateY(100vh) scale(0.4);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-20vh) scale(1);
+    opacity: 0;
+  }
 }
 @keyframes pulse-ring {
-  0% { transform: scale(0.6); opacity: 0.6; }
-  100% { transform: scale(1.6); opacity: 0; }
+  0% {
+    transform: scale(0.6);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
 }
 @keyframes dash-flow {
-  to { stroke-dashoffset: -200; }
+  to {
+    stroke-dashoffset: -200;
+  }
 }
 @keyframes hue-shift {
-  0%, 100% { filter: hue-rotate(0deg); }
-  50% { filter: hue-rotate(40deg); }
+  0%,
+  100% {
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    filter: hue-rotate(40deg);
+  }
 }
 @keyframes drift-x {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(30px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(30px);
+  }
 }
 
-@utility animate-wave-x { animation: wave-x 18s linear infinite; }
-@utility animate-float-up { animation: float-up 14s linear infinite; }
-@utility animate-pulse-ring { animation: pulse-ring 4s ease-out infinite; }
-@utility animate-dash-flow { animation: dash-flow 8s linear infinite; }
-@utility animate-hue-shift { animation: hue-shift 16s ease-in-out infinite; }
-@utility animate-drift-x { animation: drift-x 12s ease-in-out infinite; }
+@utility animate-wave-x {
+  animation: wave-x 18s linear infinite;
+}
+@utility animate-float-up {
+  animation: float-up 14s linear infinite;
+}
+@utility animate-pulse-ring {
+  animation: pulse-ring 4s ease-out infinite;
+}
+@utility animate-dash-flow {
+  animation: dash-flow 8s linear infinite;
+}
+@utility animate-hue-shift {
+  animation: hue-shift 16s ease-in-out infinite;
+}
+@utility animate-drift-x {
+  animation: drift-x 12s ease-in-out infinite;
+}
 
 @utility bg-hex {
   background-image:
-    radial-gradient(circle at 50% 0, rgba(21,101,216,0.08) 1px, transparent 1px),
-    radial-gradient(circle at 0 50%, rgba(249,115,22,0.06) 1px, transparent 1px);
+    radial-gradient(circle at 50% 0, rgba(21, 101, 216, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 0 50%, rgba(249, 115, 22, 0.06) 1px, transparent 1px);
   background-size: 40px 70px;
 }
 @utility bg-blueprint {
   background-image:
-    linear-gradient(rgba(21,101,216,0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(21,101,216,0.12) 1px, transparent 1px),
-    linear-gradient(rgba(21,101,216,0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(21,101,216,0.05) 1px, transparent 1px);
-  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    linear-gradient(rgba(21, 101, 216, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 101, 216, 0.12) 1px, transparent 1px),
+    linear-gradient(rgba(21, 101, 216, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 101, 216, 0.05) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
 }
 @utility bg-diagonal {
-  background-image: repeating-linear-gradient(45deg, rgba(21,101,216,0.06) 0 2px, transparent 2px 18px);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(21, 101, 216, 0.06) 0 2px,
+    transparent 2px 18px
+  );
 }
 
 @keyframes marquee-x {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
 @utility animate-marquee-x {
   animation: marquee-x 40s linear infinite;
@@ -286,13 +368,71 @@
 
 /* --- Referral animated gradient border --- */
 @keyframes border-spin {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
-@utility animate-border-spin { animation: border-spin 3s linear infinite; }
+@utility animate-border-spin {
+  animation: border-spin 3s linear infinite;
+}
 
 @keyframes shine-sweep {
-  0%   { transform: translateX(-120%); }
-  100% { transform: translateX(220%); }
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
 }
-@utility animate-shine-sweep { animation: shine-sweep 2.8s ease-in-out infinite; }
+@utility animate-shine-sweep {
+  animation: shine-sweep 2.8s ease-in-out infinite;
+}
+
+/* --- Modern Admin & Client Portal Shell (strictly Inter font) --- */
+.admin-shell,
+.portal-shell {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.admin-shell h1,
+.admin-shell h2,
+.admin-shell h3,
+.admin-shell h4,
+.admin-shell h5,
+.admin-shell h6,
+.portal-shell h1,
+.portal-shell h2,
+.portal-shell h3,
+.portal-shell h4,
+.portal-shell h5,
+.portal-shell h6 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.025em;
+}
+
+@media print {
+  .portal-no-print {
+    display: none !important;
+  }
+  .portal-shell {
+    background: #ffffff !important;
+  }
+}

@@ -1,9 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
+import { uploadBase64ImageToCloudinary } from "@/lib/cloudinary";
 
 // All admin actions are checked by the database itself against the stored
 // admin password, so no secret backend key is required on any host.
 
-type Table = "projects" | "services" | "testimonials" | "contacts" | "client_logos" | "payments" | "sessions" | "referrals" | "referrers";
+type Table =
+  | "projects"
+  | "services"
+  | "testimonials"
+  | "contacts"
+  | "client_logos"
+  | "payments"
+  | "sessions"
+  | "referrals"
+  | "referrers";
 
 async function db() {
   const { getPublicDb } = await import("@/lib/public-db.server");
@@ -14,7 +24,14 @@ function clean(message: string) {
   return message.includes("Invalid admin password") ? "Invalid admin password" : message;
 }
 
-async function list(password: string, table: Table, order: string, asc: boolean, filterCol?: string, filterVal?: string) {
+async function list(
+  password: string,
+  table: Table,
+  order: string,
+  asc: boolean,
+  filterCol?: string,
+  filterVal?: string,
+) {
   const supabase = await db();
   const { data, error } = await supabase.rpc("admin_list", {
     p_password: password,
@@ -56,7 +73,11 @@ export const adminDelete = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; table: Table; id: string }) => d)
   .handler(async ({ data }) => {
     const supabase = await db();
-    const { error } = await supabase.rpc("admin_delete", { p_password: data.password, p_table: data.table, p_id: data.id });
+    const { error } = await supabase.rpc("admin_delete", {
+      p_password: data.password,
+      p_table: data.table,
+      p_id: data.id,
+    });
     if (error) throw new Error(clean(error.message));
     return { ok: true };
   });
@@ -87,7 +108,9 @@ export const adminListAllPayments = createServerFn({ method: "POST" })
 
 export const adminListSessions = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; payment_id: string }) => d)
-  .handler(async ({ data }) => list(data.password, "sessions", "scheduled_at", true, "payment_id", data.payment_id));
+  .handler(async ({ data }) =>
+    list(data.password, "sessions", "scheduled_at", true, "payment_id", data.payment_id),
+  );
 
 export const adminListReferrers = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string }) => d)
@@ -98,13 +121,23 @@ export const adminListReferrals = createServerFn({ method: "POST" })
   .handler(async ({ data }) => list(data.password, "referrals", "created_at", false));
 
 export const adminUploadFile = createServerFn({ method: "POST" })
-  .inputValidator((d: { password: string; filename: string; contentType: string; dataBase64: string }) => d)
+  .inputValidator(
+    (d: { password: string; filename: string; contentType: string; dataBase64: string }) => d,
+  )
   .handler(async ({ data }) => {
     const supabase = await db();
-    const ext = (data.filename.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    const ext =
+      (data.filename.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
     const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error: te } = await supabase.rpc("admin_create_upload", { p_password: data.password, p_path: path });
+    const { error: te } = await supabase.rpc("admin_create_upload", {
+      p_password: data.password,
+      p_path: path,
+    });
     if (te) throw new Error(clean(te.message));
+    if (data.contentType.startsWith("image/")) {
+      const uploaded = await uploadBase64ImageToCloudinary(data.dataBase64, data.contentType);
+      return { url: uploaded.url, path: uploaded.publicId };
+    }
     const binary = Uint8Array.from(atob(data.dataBase64), (c) => c.charCodeAt(0));
     const { error } = await supabase.storage.from("media").upload(path, binary, {
       contentType: data.contentType || "application/octet-stream",

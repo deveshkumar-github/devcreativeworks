@@ -79,18 +79,42 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#1565d8" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { title: "Dev Creative Works — Build the Future of Your Business" },
-      { name: "description", content: "Websites, branding, social media and digital design for growing businesses across India." },
+      {
+        name: "description",
+        content:
+          "Websites, branding, social media and digital design for growing businesses across India.",
+      },
       { name: "author", content: "Dev Creative Works" },
       { property: "og:title", content: "Dev Creative Works — Build the Future of Your Business" },
-      { property: "og:description", content: "Websites, branding, social media and digital design for growing businesses across India." },
+      {
+        property: "og:description",
+        content:
+          "Websites, branding, social media and digital design for growing businesses across India.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Dev Creative Works — Build the Future of Your Business" },
-      { name: "twitter:description", content: "Websites, branding, social media and digital design for growing businesses across India." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2b2398d9-e958-4c62-af20-667af0571e52/id-preview-f35ad502--1801e77c-eddb-4000-96b3-58bfad6f2468.lovable.app-1781069736571.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2b2398d9-e958-4c62-af20-667af0571e52/id-preview-f35ad502--1801e77c-eddb-4000-96b3-58bfad6f2468.lovable.app-1781069736571.png" },
+      {
+        name: "twitter:description",
+        content:
+          "Websites, branding, social media and digital design for growing businesses across India.",
+      },
+      {
+        property: "og:image",
+        content:
+          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2b2398d9-e958-4c62-af20-667af0571e52/id-preview-f35ad502--1801e77c-eddb-4000-96b3-58bfad6f2468.lovable.app-1781069736571.png",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2b2398d9-e958-4c62-af20-667af0571e52/id-preview-f35ad502--1801e77c-eddb-4000-96b3-58bfad6f2468.lovable.app-1781069736571.png",
+      },
     ],
     links: [
       {
@@ -99,7 +123,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sofia+Sans:wght@500;600;700;800;900&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sofia+Sans:wght@500;600;700;800;900&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,

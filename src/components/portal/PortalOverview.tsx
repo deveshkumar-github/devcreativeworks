@@ -1,0 +1,404 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Lock,
+  MessageCircle,
+  Rocket,
+  ShieldCheck,
+  UploadCloud,
+  Wallet,
+} from "lucide-react";
+import { formatINR, type Installment } from "./portal-types";
+
+export function PaymentSummaryCard({
+  total,
+  paidAmount,
+  remaining,
+  progressPct,
+  paymentLocked,
+  paidCount,
+  totalCount,
+  onPayRemaining,
+  onPayCustom,
+}: {
+  total: number;
+  paidAmount: number;
+  remaining: number;
+  progressPct: number;
+  paymentLocked: boolean;
+  paidCount: number;
+  totalCount: number;
+  onPayRemaining: () => void;
+  onPayCustom: () => void;
+}) {
+  return (
+    <section className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-6 shadow-xs space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#1565d8] to-[#2563eb] text-white flex items-center justify-center shrink-0">
+            <Wallet className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-xs font-medium text-slate-500">
+              {remaining === 0 && total > 0 ? "Total Settled" : "Balance Remaining"}
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+                {remaining === 0 && total > 0 ? formatINR(total) : formatINR(remaining)}
+              </span>
+              {remaining > 0 && (
+                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                  of {formatINR(total)} total
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {remaining > 0 && !paymentLocked && (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onPayRemaining}
+              className="group inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1565d8] to-[#2563eb] px-4 text-sm font-semibold text-white shadow-xs transition hover:brightness-105 tabular-nums"
+            >
+              Pay {formatINR(remaining)}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onPayCustom}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-blue-200 bg-white px-4 text-sm font-semibold text-[#1565d8] transition hover:bg-blue-50/70"
+            >
+              Custom amount
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="pt-4 border-t border-slate-100 space-y-3">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-medium text-slate-600">
+            Payment Progress ({paidCount} of {totalCount} milestones cleared)
+          </span>
+          <span className="font-bold text-[#1565d8] tabular-nums">{progressPct}%</span>
+        </div>
+        <div className="h-2 rounded-full bg-blue-50 overflow-hidden border border-blue-100">
+          <div
+            className={`h-full rounded-full transition-all ${progressPct >= 100
+              ? "bg-emerald-500"
+              : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
+              }`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 pt-1">
+          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3">
+            <div className="text-[11px] font-medium text-slate-500">Total Amount</div>
+            <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+              {formatINR(total)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3">
+            <div className="text-[11px] font-medium text-emerald-700">Paid</div>
+            <div className="mt-0.5 text-sm sm:text-base font-bold text-emerald-700 tabular-nums">
+              {formatINR(paidAmount)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3">
+            <div className="text-[11px] font-medium text-[#1565d8]">Remaining</div>
+            <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+              {formatINR(remaining)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function PaymentScheduleCard({
+  installments,
+  paymentLocked,
+  onPayInstallment,
+  onUploadProof,
+}: {
+  installments: Installment[];
+  paymentLocked: boolean;
+  onPayInstallment: (inst: Installment) => void;
+  onUploadProof?: (inst: Installment) => void;
+}) {
+  const paidCount = installments.filter((i) => i.paid).length;
+  const sumAmount = installments.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+
+  return (
+    <section className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-6 shadow-xs">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white shadow-xs flex items-center justify-center shrink-0">
+            <ClipboardList className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900">Payment Schedule</h2>
+            <p className="text-xs text-slate-500 tabular-nums">
+              {paidCount} of {installments.length} milestones cleared
+            </p>
+          </div>
+        </div>
+        <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Zero-fee UPI
+        </span>
+      </div>
+
+      {/* Proportional Segmented Milestone Bar */}
+      {installments.length > 0 && sumAmount > 0 && (
+        <div className="mb-4">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 gap-0.5 p-0.5">
+            {installments.map((inst, i) => {
+              const pct = Math.max(8, ((Number(inst.amount) || 0) / sumAmount) * 100);
+              const paid = !!inst.paid;
+              return (
+                <div
+                  key={inst.id || i}
+                  title={`${inst.label} — ${formatINR(Number(inst.amount) || 0)} (${paid ? "Paid" : "Due"})`}
+                  style={{ width: `${pct}%` }}
+                  className={`h-full rounded-full transition-all ${paid ? "bg-emerald-500" : paymentLocked ? "bg-amber-300" : "bg-blue-500/75"
+                    }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {installments.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
+          No milestone installments configured. Use the Pay button above for direct UPI payments.
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {installments.map((inst, i) => {
+            const paid = !!inst.paid;
+            return (
+              <li
+                key={inst.id || i}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${paid
+                  ? "bg-emerald-50/40 border-emerald-200/80"
+                  : "bg-white border-slate-200/80 hover:border-slate-300"
+                  }`}
+              >
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${paid ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                      }`}
+                  >
+                    {paid ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-slate-900 truncate">
+                        {inst.label}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${paid
+                          ? "bg-emerald-100 text-emerald-700"
+                          : paymentLocked
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-600"
+                          }`}
+                      >
+                        {paid ? "Paid" : paymentLocked ? "Locked" : "Due"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
+                      {paid ? (
+                        <span>
+                          Received
+                          {inst.paid_at
+                            ? ` · ${new Date(inst.paid_at).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}`
+                            : ""}
+                        </span>
+                      ) : inst.due_date ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-slate-400" /> Due{" "}
+                          {new Date(inst.due_date).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      ) : (
+                        <span>Awaiting payment</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-2 pl-11 sm:pl-0 shrink-0">
+                  <span className="text-sm sm:text-base font-semibold text-slate-900 tabular-nums mr-1">
+                    {formatINR(Number(inst.amount) || 0)}
+                  </span>
+                  {!paid && onUploadProof && (
+                    <button
+                      type="button"
+                      onClick={() => onUploadProof(inst)}
+                      title="Upload payment screenshot for this milestone"
+                      className="portal-no-print inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-medium text-[#1565d8] transition hover:bg-blue-100"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      <span>Upload Proof</span>
+                    </button>
+                  )}
+                  {!paid && !paymentLocked && (
+                    <button
+                      type="button"
+                      onClick={() => onPayInstallment(inst)}
+                      className="portal-no-print inline-flex h-8 items-center justify-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white shadow-2xs transition hover:bg-blue-600"
+                    >
+                      Pay
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function LockedPaymentBanner({ whatsappNumber }: { whatsappNumber: string }) {
+  const waHref = `https://wa.me/${whatsappNumber.replace(/\D/g, "")}`;
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <div className="h-9 w-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <Lock className="h-4 w-4" />
+        </div>
+        <div>
+          <h3 className="text-sm font-semibold text-amber-950">Payments are temporarily locked</h3>
+          <p className="mt-0.5 text-xs text-amber-800/90 leading-relaxed">
+            Our team will notify you as soon as the next payment window opens. You can still review
+            all deliverables and session notes below.
+          </p>
+        </div>
+      </div>
+      <a
+        href={waHref}
+        target="_blank"
+        rel="noreferrer"
+        className="portal-no-print inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-900 px-3.5 text-xs font-medium text-white hover:bg-amber-950 transition"
+      >
+        <MessageCircle className="h-3.5 w-3.5" /> Contact us
+      </a>
+    </div>
+  );
+}
+
+export function LaunchCard({ launchAt }: { launchAt: string | null }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!launchAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [launchAt]);
+
+  const date = launchAt ? new Date(launchAt) : null;
+  const valid = date && !isNaN(date.getTime());
+  const diff = valid ? date!.getTime() - nowMs : 0;
+  const days = Math.max(0, Math.floor(diff / 86400000));
+  const hours = Math.max(0, Math.floor((diff % 86400000) / 3600000));
+  const mins = Math.max(0, Math.floor((diff % 3600000) / 60000));
+  const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+  const launched = valid && diff <= 0;
+
+  return (
+    <section className="group rounded-2xl border border-orange-100 bg-white p-5 shadow-xs">
+      <div className="flex items-start gap-3">
+        <div
+          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-110 group-hover:-rotate-6 ${launched
+            ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
+            : valid
+              ? "bg-gradient-to-br from-[#f97316] to-amber-500 text-white"
+              : "bg-gradient-to-br from-[#1565d8] to-[#3b82f6] text-white"
+            }`}
+        >
+          <Rocket className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Target Website Launch</span>
+            {valid && !launched && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-medium text-orange-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse" /> Live
+              </span>
+            )}
+          </div>
+          {!valid ? (
+            <>
+              <div className="mt-0.5 text-base font-semibold text-slate-900">Coming Soon</div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Launch date will be confirmed once final review is complete.
+              </p>
+            </>
+          ) : launched ? (
+            <>
+              <div className="mt-0.5 text-base font-semibold text-emerald-700">
+                Live &amp; Launched
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                {date!.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="mt-0.5 text-sm sm:text-base font-semibold text-slate-900">
+                {date!.toLocaleDateString("en-IN", {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                {date!.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              </div>
+              <div className="mt-3 grid grid-cols-4 gap-1.5">
+                {[
+                  { v: days, label: "Days" },
+                  { v: hours, label: "Hrs" },
+                  { v: mins, label: "Min" },
+                  { v: secs, label: "Sec" },
+                ].map((unit) => (
+                  <div
+                    key={unit.label}
+                    className="rounded-xl bg-orange-50/60 border border-orange-100 px-2 py-2 text-center"
+                  >
+                    <div className="text-base sm:text-lg font-bold text-slate-900 tabular-nums leading-tight">
+                      {String(unit.v).padStart(2, "0")}
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                      {unit.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
