@@ -40,6 +40,7 @@ export type PortalMeta = {
   journey_stages?: JourneyStage[];
   payment_proofs?: PaymentProof[];
   proofs_reset_at?: string;
+  welcome_new_mode?: boolean;
 };
 
 const META_MARKER = "__dcw_portal_meta__";
@@ -164,6 +165,7 @@ export function extractPortalData(row: Record<string, unknown>): {
   journeyStages: JourneyStage[];
   paymentProofs: PaymentProof[];
   proofsResetAt: string | null;
+  welcomeNewMode: boolean;
   visibleNotes: Array<{ title?: string; body: string; tone?: "info" | "warning" }>;
 } {
   const rawNotes = Array.isArray(row.dashboard_notes) ? (row.dashboard_notes as NoteItem[]) : [];
@@ -228,6 +230,7 @@ export function extractPortalData(row: Record<string, unknown>): {
     typeof meta.proofs_reset_at === "string" && meta.proofs_reset_at.trim()
       ? meta.proofs_reset_at
       : null;
+  const welcomeNewMode = Boolean(row.welcome_new_mode ?? meta.welcome_new_mode);
 
   return {
     portalUid,
@@ -239,6 +242,7 @@ export function extractPortalData(row: Record<string, unknown>): {
     journeyStages,
     paymentProofs,
     proofsResetAt,
+    welcomeNewMode,
     visibleNotes,
   };
 }
@@ -266,6 +270,7 @@ export function packPortalNotes(
         journey_stages: meta.journey_stages,
         payment_proofs: meta.payment_proofs,
         proofs_reset_at: meta.proofs_reset_at || undefined,
+        welcome_new_mode: meta.welcome_new_mode ?? false,
       }),
       tone: "info",
     },

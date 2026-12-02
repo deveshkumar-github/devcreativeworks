@@ -151,6 +151,7 @@ export function JourneyRoadmapManager({
         journey_stages: stages,
         payment_proofs: extracted.paymentProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
+        welcome_new_mode: extracted.welcomeNewMode,
       });
 
       return upsert({

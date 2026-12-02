@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -15,7 +15,6 @@ import {
   LogOut,
   Menu,
   MessageCircle,
-  Printer,
   Search,
   ShieldCheck,
   Sparkles,
@@ -23,7 +22,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import logoAsset from "@/assets/dev-logo.png.asset.json";
+import { useSiteLogo } from "@/lib/use-site-logo";
 import type { ClientPortalData } from "@/lib/payments.functions";
 import {
   countPages,
@@ -48,8 +47,11 @@ import { PortalReferrals } from "./PortalReferrals";
 import { PaymentProofModal } from "./PortalPaymentProofs";
 import { useClientPaymentProofs } from "./use-client-payment-proofs";
 import { CustomAmountModal, QRModal } from "./PortalModals";
+import { PortalWelcomeSplash } from "./PortalWelcomeSplash";
+import { PortalCaptureGuard } from "./PortalCaptureGuard";
 
 export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
+  const siteLogoUrl = useSiteLogo();
   const installments: Installment[] = Array.isArray(payment.installments)
     ? (payment.installments as Installment[])
     : [];
@@ -90,6 +92,8 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState<boolean>(!!payment.welcome_new_mode);
+  const handleWelcomeDone = useCallback(() => setShowWelcome(false), []);
 
   const paymentLocked = !!payment.payment_locked;
   const { proofs } = useClientPaymentProofs(
@@ -189,7 +193,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-8 w-8 rounded-lg border border-blue-100 bg-blue-50/40 p-1 flex items-center justify-center shrink-0">
             <img
-              src={logoAsset.url}
+              src={siteLogoUrl}
               className="h-full w-full object-contain"
               alt="Dev Creative Works"
             />
@@ -394,462 +398,466 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
   );
 
   return (
-    <div className="portal-shell min-h-screen bg-[#F7FAFF] text-slate-900 lg:flex">
-      {/* ===== DESKTOP LEFT SIDEBAR ===== */}
-      <aside className="portal-no-print hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
-      </aside>
+    <PortalCaptureGuard portalLabel={payment.title}>
+      <div className="portal-shell min-h-screen bg-[#F7FAFF] text-slate-900 lg:flex">
+        <AnimatePresence>
+          {showWelcome && (
+            <PortalWelcomeSplash
+              key="portal-welcome-splash"
+              businessName={payment.title}
+              logoUrl={payment.logo_url}
+              onDone={handleWelcomeDone}
+            />
+          )}
+        </AnimatePresence>
 
-      {/* ===== MOBILE SLIDE-OVER APP DRAWER ===== */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="portal-no-print fixed inset-0 z-50 lg:hidden bg-slate-950/40 backdrop-blur-xs flex"
-            onClick={() => setMobileMenuOpen(false)}
-          >
+        {/* ===== DESKTOP LEFT SIDEBAR ===== */}
+        <aside className="portal-no-print hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+          {sidebarContent}
+        </aside>
+
+        {/* ===== MOBILE SLIDE-OVER APP DRAWER ===== */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
             <motion.div
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ type: "spring", stiffness: 360, damping: 34 }}
-              className="w-[290px] max-w-[85vw] h-full rounded-r-3xl overflow-hidden shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="portal-no-print fixed inset-0 z-50 lg:hidden bg-slate-950/40 backdrop-blur-xs flex"
+              onClick={() => setMobileMenuOpen(false)}
             >
-              {sidebarContent}
+              <motion.div
+                initial={{ x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "-100%" }}
+                transition={{ type: "spring", stiffness: 360, damping: 34 }}
+                className="w-[290px] max-w-[85vw] h-full rounded-r-3xl overflow-hidden shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {sidebarContent}
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
 
-      {/* ===== RIGHT WORKSPACE COLUMN ===== */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top App Bar (Mobile App Header + Desktop Header) */}
-        <header className="portal-no-print sticky top-0 z-30 border-b border-blue-100/90 bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#1565d8] via-[#3b82f6] to-[#f97316] lg:hidden" />
-          <div className="h-14 px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden h-10 w-10 rounded-2xl border border-blue-100 bg-white text-slate-700 flex items-center justify-center hover:bg-blue-50 active:scale-95 transition shrink-0"
-                aria-label="Open menu"
-              >
-                <Menu className="h-4.5 w-4.5" />
-              </button>
-
-              {/* Mobile Client Logo Avatar */}
-              <div className="lg:hidden h-9 w-9 rounded-xl border border-blue-100 bg-[#F7FAFF] p-1 flex items-center justify-center shrink-0">
-                {payment.logo_url ? (
-                  <img
-                    src={payment.logo_url}
-                    alt={payment.title}
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <Sparkles className="h-4 w-4 text-[#1565d8]" />
-                )}
-              </div>
-
-              {/* Mobile 2-line App Title / Desktop Breadcrumb */}
-              <div className="min-w-0">
-                <div className="lg:hidden text-[10px] font-medium text-slate-400 truncate leading-tight">
-                  {payment.title}
-                </div>
-                <div className="flex items-center gap-1.5 text-sm min-w-0">
-                  <span className="text-slate-400 font-medium hidden lg:inline truncate">
-                    {payment.title}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-slate-300 hidden lg:inline shrink-0" />
-                  <span className="font-semibold text-slate-900 truncate">{activeTabLabel}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setCmdQuery("");
-                  setCmdOpen(true);
-                }}
-                title="Search portal"
-                className="lg:hidden h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition"
-                aria-label="Quick search"
-              >
-                <Search className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                title="Print or save PDF summary"
-                className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
-              >
-                <Printer className="h-3.5 w-3.5 text-slate-400" />
-                <span>Export PDF</span>
-              </button>
-              {remaining > 0 && !paymentLocked && (
+        {/* ===== RIGHT WORKSPACE COLUMN ===== */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Top App Bar (Mobile App Header + Desktop Header) */}
+          <header className="portal-no-print sticky top-0 z-30 border-b border-blue-100/90 bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+            <div className="h-[3px] w-full bg-gradient-to-r from-[#1565d8] via-[#3b82f6] to-[#f97316] lg:hidden" />
+            <div className="h-14 px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={openPayRemaining}
-                  className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-xl sm:rounded-lg bg-gradient-to-r from-[#1565d8] to-[#2563eb] px-3 text-xs font-semibold text-white shadow-2xs hover:brightness-105 active:scale-95 transition tabular-nums"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="lg:hidden h-10 w-10 rounded-2xl border border-blue-100 bg-white text-slate-700 flex items-center justify-center hover:bg-blue-50 active:scale-95 transition shrink-0"
+                  aria-label="Open menu"
                 >
-                  Pay {formatINR(remaining)}
+                  <Menu className="h-4.5 w-4.5" />
                 </button>
-              )}
-            </div>
-          </div>
-        </header>
 
-        {/* Main Content */}
-        <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] lg:pb-14 space-y-5 sm:space-y-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-5 sm:space-y-6"
-            >
-              {tab !== "all" && (
-                <div className="lg:hidden flex items-center justify-between gap-2">
+                {/* Mobile Client Logo Avatar */}
+                <div className="lg:hidden h-9 w-9 rounded-xl border border-blue-100 bg-[#F7FAFF] p-1 flex items-center justify-center shrink-0">
+                  {payment.logo_url ? (
+                    <img
+                      src={payment.logo_url}
+                      alt={payment.title}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Sparkles className="h-4 w-4 text-[#1565d8]" />
+                  )}
+                </div>
+
+                {/* Mobile 2-line App Title / Desktop Breadcrumb */}
+                <div className="min-w-0">
+                  <div className="lg:hidden text-[10px] font-medium text-slate-400 truncate leading-tight">
+                    {payment.title}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-sm min-w-0">
+                    <span className="text-slate-400 font-medium hidden lg:inline truncate">
+                      {payment.title}
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-300 hidden lg:inline shrink-0" />
+                    <span className="font-semibold text-slate-900 truncate">{activeTabLabel}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCmdQuery("");
+                    setCmdOpen(true);
+                  }}
+                  title="Search portal"
+                  className="lg:hidden h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition"
+                  aria-label="Quick search"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+                {remaining > 0 && !paymentLocked && (
                   <button
                     type="button"
-                    onClick={() => selectTab("all")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-2xs active:scale-95 transition hover:text-[#1565d8]"
+                    onClick={openPayRemaining}
+                    className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-xl sm:rounded-lg bg-gradient-to-r from-[#1565d8] to-[#2563eb] px-3 text-xs font-semibold text-white shadow-2xs hover:brightness-105 active:scale-95 transition tabular-nums"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" /> Command Hub
+                    Pay {formatINR(remaining)}
                   </button>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
+          </header>
 
-              {tab === "all" && (
-                <>
-                  {/* Mobile Quick-Jump Bento Navigation */}
-                  <div className="lg:hidden grid grid-cols-2 gap-2.5">
+          {/* Main Content */}
+          <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] lg:pb-14 space-y-5 sm:space-y-6">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-5 sm:space-y-6"
+              >
+                {tab !== "all" && (
+                  <div className="lg:hidden flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => selectTab("overview")}
-                      className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                      onClick={() => selectTab("all")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-2xs active:scale-95 transition hover:text-[#1565d8]"
                     >
-                      <span className="h-9 w-9 rounded-xl bg-blue-50 text-[#1565d8] flex items-center justify-center shrink-0">
-                        <Wallet className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900">Payments</div>
-                        <div className="text-[11px] text-slate-500 tabular-nums truncate">
-                          {remaining > 0 ? `${formatINR(remaining)} left` : "Settled 100%"}
-                        </div>
-                      </div>
+                      <ArrowLeft className="h-3.5 w-3.5" /> Command Hub
                     </button>
+                  </div>
+                )}
 
-                    {payment.dashboard_enabled && (
+                {tab === "all" && (
+                  <>
+                    {/* Mobile Quick-Jump Bento Navigation */}
+                    <div className="lg:hidden grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => selectTab("dashboard")}
+                        onClick={() => selectTab("overview")}
                         className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
                       >
-                        <span className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                          <LayoutDashboard className="h-4 w-4" />
+                        <span className="h-9 w-9 rounded-xl bg-blue-50 text-[#1565d8] flex items-center justify-center shrink-0">
+                          <Wallet className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900">Deliverables</div>
+                          <div className="text-xs font-bold text-slate-900">Payments</div>
                           <div className="text-[11px] text-slate-500 tabular-nums truncate">
-                            {scopePct}% complete
+                            {remaining > 0 ? `${formatINR(remaining)} left` : "Settled 100%"}
                           </div>
                         </div>
                       </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => selectTab("sessions")}
-                      className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
-                    >
-                      <span className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                        <Video className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900">Meetings</div>
-                        <div className="text-[11px] text-slate-500 tabular-nums truncate">
-                          {upcomingSessions.length > 0
-                            ? `${upcomingSessions.length} upcoming`
-                            : "View schedule"}
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => selectTab("referrals")}
-                      className={`flex items-center gap-2.5 rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-pink-50/70 to-amber-50 p-3 text-left shadow-2xs active:scale-[0.98] transition ${
-                        !payment.dashboard_enabled ? "col-span-2" : ""
-                      }`}
-                    >
-                      <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white flex items-center justify-center shrink-0 shadow-2xs">
-                        <Gift className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-orange-800 flex items-center gap-1">
-                          My Referrals <Sparkles className="h-3 w-3 text-pink-500 shrink-0" />
-                        </div>
-                        <div className="text-[11px] font-medium text-orange-700/80 truncate">
-                          Rewards &amp; Perks
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-
-                  <ExecutiveHero
-                    title={payment.title}
-                    logoUrl={payment.logo_url}
-                    portalUid={payment.portal_uid || payment.slug}
-                    description={payment.description}
-                    total={total}
-                    paidAmount={paidAmount}
-                    remaining={remaining}
-                    progressPct={progressPct}
-                    paymentLocked={paymentLocked}
-                    installments={installments}
-                    dashboardEnabled={!!payment.dashboard_enabled}
-                    scopeDone={scopeStats.done}
-                    scopeTotal={scopeStats.total}
-                    scopeLocked={scopeStats.locked}
-                    scopePct={scopePct}
-                    launchAt={launchAt}
-                    nextMeeting={upcomingSessions[0]}
-                    completedMeetingsCount={completedSessions.length}
-                    onPayRemaining={openPayRemaining}
-                    onPayCustom={openPayCustom}
-                    onPayInstallment={(inst) => {
-                      setCustomStep(null);
-                      setSelected(inst);
-                    }}
-                    onNavigate={selectTab}
-                  />
-
-                  {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
-
-                  <div className="grid lg:grid-cols-12 gap-6 items-start">
-                    <div className="lg:col-span-7 space-y-6">
-                      <PaymentScheduleCard
-                        installments={installments}
-                        proofs={proofs}
-                        paymentLocked={paymentLocked}
-                        onPayInstallment={(inst) => {
-                          setCustomStep(null);
-                          setSelected(inst);
-                        }}
-                        onUploadProof={(inst) => setProofModalInst(inst)}
-                      />
 
                       {payment.dashboard_enabled && (
-                        <PortalDashboard
-                          title={payment.dashboard_title || `${payment.title} Deliverables`}
-                          pages={pages}
-                          notes={[]}
-                          showNotes={false}
-                          columns={2}
-                        />
+                        <button
+                          type="button"
+                          onClick={() => selectTab("dashboard")}
+                          className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                        >
+                          <span className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                            <LayoutDashboard className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900">Deliverables</div>
+                            <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                              {scopePct}% complete
+                            </div>
+                          </div>
+                        </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => selectTab("sessions")}
+                        className="flex items-center gap-2.5 rounded-2xl border border-blue-100 bg-white p-3 text-left shadow-2xs active:scale-[0.98] transition"
+                      >
+                        <span className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                          <Video className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900">Meetings</div>
+                          <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                            {upcomingSessions.length > 0
+                              ? `${upcomingSessions.length} upcoming`
+                              : "View schedule"}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => selectTab("referrals")}
+                        className={`flex items-center gap-2.5 rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-pink-50/70 to-amber-50 p-3 text-left shadow-2xs active:scale-[0.98] transition ${
+                          !payment.dashboard_enabled ? "col-span-2" : ""
+                        }`}
+                      >
+                        <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white flex items-center justify-center shrink-0 shadow-2xs">
+                          <Gift className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-orange-800 flex items-center gap-1">
+                            My Referrals <Sparkles className="h-3 w-3 text-pink-500 shrink-0" />
+                          </div>
+                          <div className="text-[11px] font-medium text-orange-700/80 truncate">
+                            Rewards &amp; Perks
+                          </div>
+                        </div>
+                      </button>
                     </div>
 
-                    <div className="lg:col-span-5 space-y-6">
-                      <LaunchCard launchAt={launchAt} />
-
-                      <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {tab === "overview" && (
-                <>
-                  <PaymentSummaryCard
-                    total={total}
-                    paidAmount={paidAmount}
-                    remaining={remaining}
-                    progressPct={progressPct}
-                    paymentLocked={paymentLocked}
-                    paidCount={installments.filter((i) => i.paid).length}
-                    totalCount={installments.length}
-                    onPayRemaining={openPayRemaining}
-                    onPayCustom={openPayCustom}
-                  />
-
-                  {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
-
-                  {discountMeta?.hasActiveCodes && remaining > 0 && !paymentLocked && (
-                    <DiscountCodeCard
-                      payableAmount={remaining}
-                      appliedDiscount={appliedDiscount}
-                      onApply={setAppliedDiscount}
-                      onClear={() => setAppliedDiscount(null)}
+                    <ExecutiveHero
+                      title={payment.title}
+                      logoUrl={payment.logo_url}
+                      portalUid={payment.portal_uid || payment.slug}
+                      description={payment.description}
+                      total={total}
+                      paidAmount={paidAmount}
+                      remaining={remaining}
+                      progressPct={progressPct}
+                      paymentLocked={paymentLocked}
+                      installments={installments}
+                      dashboardEnabled={!!payment.dashboard_enabled}
+                      scopeDone={scopeStats.done}
+                      scopeTotal={scopeStats.total}
+                      scopeLocked={scopeStats.locked}
+                      scopePct={scopePct}
+                      launchAt={launchAt}
+                      nextMeeting={upcomingSessions[0]}
+                      completedMeetingsCount={completedSessions.length}
+                      onPayRemaining={openPayRemaining}
+                      onPayCustom={openPayCustom}
+                      onPayInstallment={(inst) => {
+                        setCustomStep(null);
+                        setSelected(inst);
+                      }}
+                      onNavigate={selectTab}
                     />
-                  )}
 
-                  <PaymentScheduleCard
-                    installments={installments}
-                    proofs={proofs}
-                    paymentLocked={paymentLocked}
-                    onPayInstallment={(inst) => {
-                      setCustomStep(null);
-                      setSelected(inst);
-                    }}
-                    onUploadProof={(inst) => setProofModalInst(inst)}
-                  />
-                </>
-              )}
+                    {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
 
-              {tab === "dashboard" && payment.dashboard_enabled && (
-                <PortalDashboard
-                  title={payment.dashboard_title || `${payment.title} Deliverables`}
-                  pages={pages}
-                  notes={[]}
-                  showNotes={false}
-                  columns={2}
-                />
-              )}
+                    <div className="grid lg:grid-cols-12 gap-6 items-start">
+                      <div className="lg:col-span-7 space-y-6">
+                        <PaymentScheduleCard
+                          installments={installments}
+                          proofs={proofs}
+                          paymentLocked={paymentLocked}
+                          onPayInstallment={(inst) => {
+                            setCustomStep(null);
+                            setSelected(inst);
+                          }}
+                          onUploadProof={(inst) => setProofModalInst(inst)}
+                        />
 
-              {tab === "sessions" && (
-                <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
-              )}
+                        {payment.dashboard_enabled && (
+                          <PortalDashboard
+                            title={payment.dashboard_title || `${payment.title} Deliverables`}
+                            pages={pages}
+                            notes={[]}
+                            showNotes={false}
+                            columns={2}
+                          />
+                        )}
+                      </div>
 
-              {tab === "referrals" && (
-                <PortalReferrals
-                  portalUid={payment.portal_uid || payment.id}
-                  fallbackCode={payment.referral_code}
-                  fallbackCreatedAt={payment.referral_created_at}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      </div>
+                      <div className="lg:col-span-5 space-y-6">
+                        <LaunchCard launchAt={launchAt} />
 
-      {/* ===== MOBILE & TABLET BOTTOM APP DOCK ===== */}
-      <nav
-        aria-label="Portal Navigation"
-        className="portal-no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-1.5 pointer-events-none"
-      >
-        <div className="mx-auto max-w-md grid grid-flow-col auto-cols-fr items-stretch h-[64px] rounded-2xl border border-blue-100/90 bg-white/95 backdrop-blur-md p-1 shadow-xl pointer-events-auto gap-1">
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            const isReferrals = t.id === "referrals";
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectTab(t.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${
-                  active
-                    ? isReferrals
-                      ? "text-orange-600"
-                      : "text-[#1565d8]"
-                    : isReferrals
-                      ? "text-orange-600/90 hover:text-orange-700"
-                      : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="portalMobileDockPill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className={`absolute inset-0 rounded-xl border ${
-                      isReferrals
-                        ? "bg-gradient-to-br from-orange-50 via-pink-50 to-amber-50 border-orange-200"
-                        : "bg-blue-50/90 border-blue-100"
-                    }`}
+                        <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {tab === "overview" && (
+                  <>
+                    <PaymentSummaryCard
+                      total={total}
+                      paidAmount={paidAmount}
+                      remaining={remaining}
+                      progressPct={progressPct}
+                      paymentLocked={paymentLocked}
+                      paidCount={installments.filter((i) => i.paid).length}
+                      totalCount={installments.length}
+                      onPayRemaining={openPayRemaining}
+                      onPayCustom={openPayCustom}
+                    />
+
+                    {paymentLocked && <LockedPaymentBanner whatsappNumber={whatsappNumber} />}
+
+                    {discountMeta?.hasActiveCodes && remaining > 0 && !paymentLocked && (
+                      <DiscountCodeCard
+                        payableAmount={remaining}
+                        appliedDiscount={appliedDiscount}
+                        onApply={setAppliedDiscount}
+                        onClear={() => setAppliedDiscount(null)}
+                      />
+                    )}
+
+                    <PaymentScheduleCard
+                      installments={installments}
+                      proofs={proofs}
+                      paymentLocked={paymentLocked}
+                      onPayInstallment={(inst) => {
+                        setCustomStep(null);
+                        setSelected(inst);
+                      }}
+                      onUploadProof={(inst) => setProofModalInst(inst)}
+                    />
+                  </>
+                )}
+
+                {tab === "dashboard" && payment.dashboard_enabled && (
+                  <PortalDashboard
+                    title={payment.dashboard_title || `${payment.title} Deliverables`}
+                    pages={pages}
+                    notes={[]}
+                    showNotes={false}
+                    columns={2}
                   />
                 )}
-                <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
-                  <div className="relative">
-                    <Icon
-                      className={`w-[18px] h-[18px] transition-transform ${
-                        active ? "scale-110" : ""
+
+                {tab === "sessions" && (
+                  <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
+                )}
+
+                {tab === "referrals" && (
+                  <PortalReferrals
+                    portalUid={payment.portal_uid || payment.id}
+                    fallbackCode={payment.referral_code}
+                    fallbackCreatedAt={payment.referral_created_at}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+
+        {/* ===== MOBILE & TABLET BOTTOM APP DOCK ===== */}
+        <nav
+          aria-label="Portal Navigation"
+          className="portal-no-print lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-1.5 pointer-events-none"
+        >
+          <div className="mx-auto max-w-md grid grid-flow-col auto-cols-fr items-stretch h-[64px] rounded-2xl border border-blue-100/90 bg-white/95 backdrop-blur-md p-1 shadow-xl pointer-events-auto gap-1">
+            {tabs.map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              const isReferrals = t.id === "referrals";
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTab(t.id)}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${
+                    active
+                      ? isReferrals
+                        ? "text-orange-600"
+                        : "text-[#1565d8]"
+                      : isReferrals
+                        ? "text-orange-600/90 hover:text-orange-700"
+                        : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="portalMobileDockPill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className={`absolute inset-0 rounded-xl border ${
+                        isReferrals
+                          ? "bg-gradient-to-br from-orange-50 via-pink-50 to-amber-50 border-orange-200"
+                          : "bg-blue-50/90 border-blue-100"
                       }`}
                     />
-                    {isReferrals && (
-                      <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-gradient-to-r from-[#f97316] to-[#ec4899] ring-2 ring-white animate-pulse" />
-                    )}
-                    {typeof t.badge === "number" && (
-                      <span className="absolute -top-1.5 -right-2 h-4 min-w-4 rounded-full bg-[#f97316] px-1 text-[9px] font-bold text-white flex items-center justify-center tabular-nums">
-                        {t.badge}
-                      </span>
-                    )}
+                  )}
+                  <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
+                    <div className="relative">
+                      <Icon
+                        className={`w-[18px] h-[18px] transition-transform ${
+                          active ? "scale-110" : ""
+                        }`}
+                      />
+                      {isReferrals && (
+                        <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-gradient-to-r from-[#f97316] to-[#ec4899] ring-2 ring-white animate-pulse" />
+                      )}
+                      {typeof t.badge === "number" && (
+                        <span className="absolute -top-1.5 -right-2 h-4 min-w-4 rounded-full bg-[#f97316] px-1 text-[9px] font-bold text-white flex items-center justify-center tabular-nums">
+                          {t.badge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="leading-none truncate max-w-full px-0.5">{t.shortLabel}</span>
                   </div>
-                  <span className="leading-none truncate max-w-full px-0.5">{t.shortLabel}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
 
-      {/* ===== MODALS ===== */}
-      <PortalCommandModal
-        open={cmdOpen}
-        query={cmdQuery}
-        onQueryChange={setCmdQuery}
-        onClose={() => setCmdOpen(false)}
-        installments={installments}
-        pages={pages}
-        sessions={sessions}
-        onSelectTab={selectTab}
-        onPayInstallment={(inst) => {
-          setCustomStep(null);
-          setSelected(inst);
-        }}
-        paymentLocked={paymentLocked}
-      />
+        {/* ===== MODALS ===== */}
+        <PortalCommandModal
+          open={cmdOpen}
+          query={cmdQuery}
+          onQueryChange={setCmdQuery}
+          onClose={() => setCmdOpen(false)}
+          installments={installments}
+          pages={pages}
+          sessions={sessions}
+          onSelectTab={selectTab}
+          onPayInstallment={(inst) => {
+            setCustomStep(null);
+            setSelected(inst);
+          }}
+          paymentLocked={paymentLocked}
+        />
 
-      <AnimatePresence>
-        {customStep === "input" && !selected && (
-          <CustomAmountModal
-            key="custom"
-            max={remaining}
-            value={customAmount}
-            onChange={setCustomAmount}
-            onConfirm={() => {
-              if (Number(customAmount) > 0) setCustomStep("qr");
-            }}
-            onClose={() => setCustomStep(null)}
-          />
-        )}
-        {showQrModal && (
-          <QRModal
-            key="qrmodal"
-            portalUid={payment.portal_uid || payment.id}
-            installmentId={selected?.id ?? null}
-            amount={qrAmount}
-            label={selected?.label || "Custom payment"}
-            upiId={payment.upi_id || ""}
-            upiName={payment.upi_name || "Dev Creative Works"}
-            whatsappNumber={whatsappNumber}
-            projectTitle={payment.title}
-            hasActiveDiscounts={!!discountMeta?.hasActiveCodes}
-            initialAppliedDiscount={appliedDiscount}
-            onAppliedDiscountChange={setAppliedDiscount}
-            onClose={() => {
-              setSelected(null);
-              setCustomStep(null);
-            }}
-          />
-        )}
-        {proofModalInst && (
-          <PaymentProofModal
-            key="proofmodal"
-            portalUid={payment.portal_uid || payment.id}
-            installment={proofModalInst}
-            onClose={() => setProofModalInst(null)}
-          />
-        )}
-      </AnimatePresence>
-    </div>
+        <AnimatePresence>
+          {customStep === "input" && !selected && (
+            <CustomAmountModal
+              key="custom"
+              max={remaining}
+              value={customAmount}
+              onChange={setCustomAmount}
+              onConfirm={() => {
+                if (Number(customAmount) > 0) setCustomStep("qr");
+              }}
+              onClose={() => setCustomStep(null)}
+            />
+          )}
+          {showQrModal && (
+            <QRModal
+              key="qrmodal"
+              portalUid={payment.portal_uid || payment.id}
+              installmentId={selected?.id ?? null}
+              amount={qrAmount}
+              label={selected?.label || "Custom payment"}
+              upiId={payment.upi_id || ""}
+              upiName={payment.upi_name || "Dev Creative Works"}
+              whatsappNumber={whatsappNumber}
+              projectTitle={payment.title}
+              hasActiveDiscounts={!!discountMeta?.hasActiveCodes}
+              initialAppliedDiscount={appliedDiscount}
+              onAppliedDiscountChange={setAppliedDiscount}
+              onClose={() => {
+                setSelected(null);
+                setCustomStep(null);
+              }}
+            />
+          )}
+          {proofModalInst && (
+            <PaymentProofModal
+              key="proofmodal"
+              portalUid={payment.portal_uid || payment.id}
+              installment={proofModalInst}
+              onClose={() => setProofModalInst(null)}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    </PortalCaptureGuard>
   );
 }

@@ -38,7 +38,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import logoAsset from "@/assets/dev-logo.png.asset.json";
+import { useSiteLogo } from "@/lib/use-site-logo";
 import { type AdminTab } from "@/components/admin/AdminUI";
 import {
   ClientLogosTab,
@@ -149,6 +149,7 @@ function AdminWorkspace({
     queryFn: () => getSite({ data: { password } }),
   });
   const currentSite = siteSettings ?? DEFAULT_SITE_SETTINGS;
+  const siteLogoUrl = useSiteLogo();
 
   const toggleComingSoon = useMutation({
     mutationFn: () =>
@@ -158,6 +159,8 @@ function AdminWorkspace({
           comingSoonEnabled: !currentSite.comingSoonEnabled,
           headline: currentSite.headline,
           subheadline: currentSite.subheadline,
+          logoUrl: currentSite.logoUrl,
+          screenshotProtectionEnabled: currentSite.screenshotProtectionEnabled,
         },
       }),
     onSuccess: (saved: SiteSettings) => {
@@ -260,7 +263,7 @@ function AdminWorkspace({
         <Link to="/" className="flex items-center gap-2.5 min-w-0">
           <div className="h-8 w-8 rounded-lg border border-slate-200/80 bg-slate-50 p-1 flex items-center justify-center shrink-0">
             <img
-              src={logoAsset.url}
+              src={siteLogoUrl}
               className="h-full w-full object-contain"
               alt="Dev Creative Works"
             />

@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { DEFAULT_SITE_SETTINGS, getSiteSettings } from "../lib/site-settings.functions";
 
 function NotFoundComponent() {
   return (
@@ -76,6 +77,17 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: async ({ context }) => {
+    try {
+      await context.queryClient.ensureQueryData({
+        queryKey: ["site-settings"],
+        queryFn: () => getSiteSettings(),
+        staleTime: 60_000,
+      });
+    } catch {
+      context.queryClient.setQueryData(["site-settings"], DEFAULT_SITE_SETTINGS);
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },

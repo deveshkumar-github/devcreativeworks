@@ -26,6 +26,7 @@ export type ClientPortalData = Omit<PaymentRow, "dashboard_notes"> & {
   journey_stages: JourneyStage[];
   payment_proofs: PaymentProof[];
   proofs_reset_at: string | null;
+  welcome_new_mode: boolean;
   dashboard_notes: Array<{ title?: string; body: string; tone?: "info" | "warning" }>;
   sessions: SessionRow[];
 };
@@ -47,6 +48,7 @@ async function attachSessions(row: PaymentRow): Promise<ClientPortalData> {
     journeyStages,
     paymentProofs,
     proofsResetAt,
+    welcomeNewMode,
     visibleNotes,
   } = extractPortalData(row as unknown as Record<string, unknown>);
   return {
@@ -57,6 +59,7 @@ async function attachSessions(row: PaymentRow): Promise<ClientPortalData> {
     journey_stages: journeyStages,
     payment_proofs: redactProofsForClient(paymentProofs),
     proofs_reset_at: proofsResetAt,
+    welcome_new_mode: welcomeNewMode,
     dashboard_notes: visibleNotes,
     sessions: sessions ?? [],
   };

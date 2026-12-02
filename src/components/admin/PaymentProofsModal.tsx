@@ -157,6 +157,7 @@ export function PaymentProofsManager({
         journey_stages: extracted.journeyStages,
         payment_proofs: effectiveProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
+        welcome_new_mode: extracted.welcomeNewMode,
       });
 
       return upsert({
@@ -194,6 +195,7 @@ export function PaymentProofsManager({
         journey_stages: extracted.journeyStages,
         payment_proofs: [],
         proofs_reset_at: resetAt,
+        welcome_new_mode: extracted.welcomeNewMode,
       });
 
       await upsert({

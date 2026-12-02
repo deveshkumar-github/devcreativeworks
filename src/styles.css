@@ -428,9 +428,42 @@
   letter-spacing: -0.025em;
 }
 
+.portal-protected {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.portal-protected input,
+.portal-protected textarea,
+.portal-protected select {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.portal-protected img {
+  -webkit-user-drag: none;
+}
+
+.portal-print-blocked {
+  display: none;
+}
+
 @media print {
-  .portal-no-print {
+  .portal-no-print,
+  .portal-protected {
     display: none !important;
+  }
+  .portal-print-blocked {
+    display: flex !important;
+    min-height: 80vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+    font-family: var(--font-sans);
+    color: #0f172a;
   }
   .portal-shell {
     background: #ffffff !important;

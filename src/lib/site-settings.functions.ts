@@ -7,6 +7,8 @@ export type SiteSettings = {
   comingSoonEnabled: boolean;
   headline: string;
   subheadline: string;
+  logoUrl: string;
+  screenshotProtectionEnabled: boolean;
   updatedAt: string | null;
 };
 
@@ -15,6 +17,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   headline: "We are revamping our website",
   subheadline:
     "A fresh new digital experience for Dev Creative Works is launching soon. Reach out via WhatsApp or submit a quick enquiry below.",
+  logoUrl: "",
+  screenshotProtectionEnabled: true,
   updatedAt: null,
 };
 
@@ -45,6 +49,11 @@ function parseSettingsRow(row: Record<string, unknown> | null | undefined): Site
         typeof parsed.subheadline === "string" && parsed.subheadline.trim()
           ? parsed.subheadline.trim()
           : DEFAULT_SITE_SETTINGS.subheadline,
+      logoUrl: typeof parsed.logoUrl === "string" ? parsed.logoUrl.trim() : "",
+      screenshotProtectionEnabled:
+        typeof parsed.screenshotProtectionEnabled === "boolean"
+          ? parsed.screenshotProtectionEnabled
+          : DEFAULT_SITE_SETTINGS.screenshotProtectionEnabled,
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
     };
   } catch {
@@ -90,16 +99,46 @@ export const adminSaveSiteSettings = createServerFn({ method: "POST" })
       comingSoonEnabled: boolean;
       headline?: string;
       subheadline?: string;
+      logoUrl?: string;
+      screenshotProtectionEnabled?: boolean;
     }) => d,
   )
   .handler(async ({ data }): Promise<SiteSettings> => {
     const { getPublicDb } = await import("@/lib/public-db.server");
     const supabase = getPublicDb();
 
+    let existing = DEFAULT_SITE_SETTINGS;
+    if (
+      data.headline === undefined ||
+      data.subheadline === undefined ||
+      data.logoUrl === undefined ||
+      data.screenshotProtectionEnabled === undefined
+    ) {
+      const { data: rows } = await supabase.rpc("admin_list", {
+        p_password: data.password,
+        p_table: "payments",
+        p_filter_col: "slug",
+        p_filter_val: SITE_SETTINGS_SLUG,
+      });
+      const list = Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : [];
+      existing = parseSettingsRow(list[0]);
+    }
+
     const nextSettings: SiteSettings = {
       comingSoonEnabled: Boolean(data.comingSoonEnabled),
-      headline: data.headline?.trim() || DEFAULT_SITE_SETTINGS.headline,
-      subheadline: data.subheadline?.trim() || DEFAULT_SITE_SETTINGS.subheadline,
+      headline:
+        data.headline !== undefined
+          ? data.headline.trim() || DEFAULT_SITE_SETTINGS.headline
+          : existing.headline,
+      subheadline:
+        data.subheadline !== undefined
+          ? data.subheadline.trim() || DEFAULT_SITE_SETTINGS.subheadline
+          : existing.subheadline,
+      logoUrl: data.logoUrl !== undefined ? data.logoUrl.trim() : existing.logoUrl,
+      screenshotProtectionEnabled:
+        data.screenshotProtectionEnabled !== undefined
+          ? Boolean(data.screenshotProtectionEnabled)
+          : existing.screenshotProtectionEnabled,
       updatedAt: new Date().toISOString(),
     };
 

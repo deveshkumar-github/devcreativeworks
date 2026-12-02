@@ -24,6 +24,7 @@ import {
   Receipt,
   RefreshCw,
   Rocket,
+  Sparkles,
   Tag,
   Ticket,
   Trash2,
@@ -280,6 +281,41 @@ export function PaymentsTab({ password }: { password: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const toggleNewMode = useMutation({
+    mutationFn: ({ row, nextEnabled }: { row: Record<string, unknown>; nextEnabled: boolean }) => {
+      const ex = extractPortalData(row);
+      const nextNotes = packPortalNotes(ex.visibleNotes, {
+        portal_uid: ex.portalUid,
+        invite_code: ex.inviteCode,
+        client_phones: ex.clientPhones,
+        referral_code: ex.referralCode,
+        referral_created_at: ex.referralCreatedAt,
+        referral_snapshots: ex.referralSnapshots,
+        journey_stages: ex.journeyStages,
+        payment_proofs: ex.paymentProofs,
+        proofs_reset_at: ex.proofsResetAt ?? undefined,
+        welcome_new_mode: nextEnabled,
+      });
+      return upsert({
+        data: {
+          password,
+          table: "payments",
+          row: {
+            id: row.id as string,
+            dashboard_notes: nextNotes,
+          },
+        },
+      });
+    },
+    onSuccess: (_res, vars) => {
+      toast.success(
+        `NEW Mode ${vars.nextEnabled ? "enabled" : "disabled"} for ${String(vars.row.title || "client portal")}`,
+      );
+      qc.invalidateQueries({ queryKey: ["admin-payments"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const rows = (data ?? []) as Record<string, unknown>[];
   const filtered = rows.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -398,8 +434,14 @@ export function PaymentsTab({ password }: { password: string }) {
             const total = Number(p.total_amount) || 0;
             const paid = insts.filter((i) => i.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
             const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
-            const { portalUid, inviteCode, clientPhones, referralCode, paymentProofs } =
-              extractPortalData(p);
+            const {
+              portalUid,
+              inviteCode,
+              clientPhones,
+              referralCode,
+              paymentProofs,
+              welcomeNewMode,
+            } = extractPortalData(p);
             const url =
               typeof window !== "undefined"
                 ? `${window.location.origin}/client-portal/${portalUid}`
@@ -437,6 +479,11 @@ export function PaymentsTab({ password }: { password: string }) {
                       {p.dashboard_enabled ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
                           <LayoutDashboard className="h-3 w-3" /> Dashboard
+                        </span>
+                      ) : null}
+                      {welcomeNewMode ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-200/80">
+                          <Sparkles className="h-3 w-3" /> NEW Mode
                         </span>
                       ) : null}
                     </div>
@@ -506,6 +553,38 @@ export function PaymentsTab({ password }: { password: string }) {
                           {paymentProofs.length}
                         </span>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleNewMode.mutate({ row: p, nextEnabled: !welcomeNewMode })}
+                      disabled={toggleNewMode.isPending}
+                      title="Toggle Welcome Splash Animation (NEW Mode) for this client portal"
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
+                        welcomeNewMode
+                          ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
+                          : "border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Sparkles
+                        className={`h-3.5 w-3.5 ${welcomeNewMode ? "text-violet-600" : "text-slate-400"}`}
+                      />
+                      New Mode: {welcomeNewMode ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleNewMode.mutate({ row: p, nextEnabled: !welcomeNewMode })}
+                      disabled={toggleNewMode.isPending}
+                      title="Toggle Welcome Splash Animation (NEW Mode) for this client portal"
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
+                        welcomeNewMode
+                          ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
+                          : "border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Sparkles
+                        className={`h-3.5 w-3.5 ${welcomeNewMode ? "text-violet-600" : "text-slate-400"}`}
+                      />
+                      New Mode: {welcomeNewMode ? "ON" : "OFF"}
                     </button>
                     <button
                       type="button"
@@ -644,6 +723,7 @@ function PaymentForm({
     Array.isArray(initial.dashboard_pages) ? (initial.dashboard_pages as DashPage[]) : [],
   );
   const [notes, setNotes] = useState<DashNote[]>(extracted.visibleNotes);
+  const [welcomeNewMode, setWelcomeNewMode] = useState<boolean>(extracted.welcomeNewMode);
 
   const totalInsts = insts.reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
@@ -677,6 +757,7 @@ function PaymentForm({
             journey_stages: extracted.journeyStages,
             payment_proofs: extracted.paymentProofs,
             proofs_reset_at: extracted.proofsResetAt ?? undefined,
+            welcome_new_mode: welcomeNewMode,
           }),
         });
       }}
@@ -751,6 +832,28 @@ function PaymentForm({
           <span className="font-mono font-semibold text-orange-700">{inviteCode}</span>). Unallotted
           numbers or mismatched invite codes see a No Access message.
         </p>
+
+        <div className="pt-2 border-t border-blue-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+              NEW Mode · Welcome Opening Screen
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Show animated &ldquo;Welcome {f.title || "Business"} / Dev Creative Works · Opening
+              Client Portal 0–100%&rdquo; screen when this portal opens.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={welcomeNewMode}
+              onChange={(e) => setWelcomeNewMode(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+            />
+            {welcomeNewMode ? "Enabled" : "Disabled"}
+          </label>
+        </div>
       </div>
       <FieldRow label="Title *">
         <TextInput

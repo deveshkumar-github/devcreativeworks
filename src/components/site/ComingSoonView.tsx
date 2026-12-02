@@ -63,7 +63,7 @@ export function ComingSoonView({ settings }: { settings: SiteSettings }) {
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl border border-blue-100 bg-white p-1.5 shadow-2xs flex items-center justify-center shrink-0">
             <img
-              src={logoAsset.url}
+              src={settings.logoUrl || logoAsset.url}
               alt="Dev Creative Works"
               className="h-full w-full object-contain"
             />

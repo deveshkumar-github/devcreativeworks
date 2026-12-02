@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import logoAsset from "@/assets/dev-logo.png.asset.json";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { ReferralButton } from "@/components/refer/ReferralButton";
+import { useSiteLogo } from "@/lib/use-site-logo";
 
 const nav = [
   { label: "Services", href: "#services" },
@@ -15,18 +15,27 @@ const nav = [
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const siteLogoUrl = useSiteLogo();
   return (
     <header className="sticky top-0 z-50 w-full backdrop-blur-md bg-background/80 border-b border-border/60">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <img src={logoAsset.url} alt="Dev Creative Works" className="h-14 w-14 sm:h-16 sm:w-16 object-contain drop-shadow-sm" />
+          <img
+            src={siteLogoUrl}
+            alt="Dev Creative Works"
+            className="h-14 w-14 sm:h-16 sm:w-16 object-contain drop-shadow-sm"
+          />
           <span className="font-display font-bold text-navy text-xl hidden sm:block">
             Dev <span className="text-orange">Creative Works</span>
           </span>
         </Link>
         <nav className="hidden md:flex items-center gap-8">
           {nav.map((n) => (
-            <a key={n.href} href={n.href} className="text-sm font-medium text-slate-soft hover:text-brand transition-colors">
+            <a
+              key={n.href}
+              href={n.href}
+              className="text-sm font-medium text-slate-soft hover:text-brand transition-colors"
+            >
               {n.label}
             </a>
           ))}
@@ -50,7 +59,12 @@ export function Header() {
         <div className="md:hidden border-t border-border bg-background">
           <nav className="flex flex-col p-4 gap-3">
             {nav.map((n) => (
-              <a key={n.href} href={n.href} onClick={() => setOpen(false)} className="text-base font-medium text-ink py-2">
+              <a
+                key={n.href}
+                href={n.href}
+                onClick={() => setOpen(false)}
+                className="text-base font-medium text-ink py-2"
+              >
                 {n.label}
               </a>
             ))}

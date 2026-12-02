@@ -25,14 +25,20 @@ import {
   ExternalLink,
   Gift,
   Globe,
+  Image as ImageIcon,
   Inbox,
   Layers,
   Loader2,
   MessageCircle,
+  RotateCcw,
   Save,
+  ShieldAlert,
+  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
+import { ImageUpload } from "@/components/admin/ImageUpload";
+import logoAsset from "@/assets/dev-logo.png.asset.json";
 import {
   type AdminTab,
   EmptyState,
@@ -70,34 +76,52 @@ export function OverviewTab({
   const currentSite = siteSettings ?? DEFAULT_SITE_SETTINGS;
   const [csHeadline, setCsHeadline] = useState(currentSite.headline);
   const [csSubheadline, setCsSubheadline] = useState(currentSite.subheadline);
+  const [csLogoUrl, setCsLogoUrl] = useState(currentSite.logoUrl);
 
   useEffect(() => {
     if (siteSettings) {
       setCsHeadline(siteSettings.headline);
       setCsSubheadline(siteSettings.subheadline);
+      setCsLogoUrl(siteSettings.logoUrl);
     }
   }, [siteSettings]);
 
   const updateSiteMutation = useMutation({
-    mutationFn: (next: { comingSoonEnabled: boolean; headline?: string; subheadline?: string }) =>
+    mutationFn: (next: {
+      comingSoonEnabled: boolean;
+      headline?: string;
+      subheadline?: string;
+      logoUrl?: string;
+      screenshotProtectionEnabled?: boolean;
+      actionLabel?: string;
+    }) =>
       saveSite({
         data: {
           password,
           comingSoonEnabled: next.comingSoonEnabled,
           headline: next.headline ?? csHeadline,
           subheadline: next.subheadline ?? csSubheadline,
+          logoUrl: next.logoUrl !== undefined ? next.logoUrl : csLogoUrl,
+          screenshotProtectionEnabled:
+            next.screenshotProtectionEnabled !== undefined
+              ? next.screenshotProtectionEnabled
+              : currentSite.screenshotProtectionEnabled,
         },
       }),
-    onSuccess: (saved: SiteSettings) => {
+    onSuccess: (saved: SiteSettings, vars) => {
       qc.setQueryData(["admin-site-settings"], saved);
       qc.setQueryData(["site-settings"], saved);
       qc.invalidateQueries({ queryKey: ["admin-site-settings"] });
       qc.invalidateQueries({ queryKey: ["site-settings"] });
-      toast.success(
-        saved.comingSoonEnabled
-          ? "Coming Soon mode ENABLED on main website"
-          : "Coming Soon mode DISABLED — main website is Live!",
-      );
+      if (vars.actionLabel) {
+        toast.success(vars.actionLabel);
+      } else {
+        toast.success(
+          saved.comingSoonEnabled
+            ? "Coming Soon mode ENABLED on main website"
+            : "Coming Soon mode DISABLED — main website is Live!",
+        );
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -276,6 +300,7 @@ export function OverviewTab({
                   comingSoonEnabled: currentSite.comingSoonEnabled,
                   headline: csHeadline,
                   subheadline: csSubheadline,
+                  actionLabel: "Coming Soon copy saved",
                 })
               }
               className="w-full inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 text-xs font-medium text-white hover:bg-slate-800 transition disabled:opacity-60"
@@ -284,6 +309,150 @@ export function OverviewTab({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Main Website Brand Logo Uploader */}
+      <div className="rounded-xl border border-blue-200/80 bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="h-12 w-12 rounded-xl border border-blue-100 bg-[#F7FAFF] p-1.5 flex items-center justify-center shrink-0">
+              <img
+                src={csLogoUrl || logoAsset.url}
+                alt="Main Website Logo"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                <ImageIcon className="h-4 w-4 text-blue-600" />
+                Main Website Logo
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Upload your primary brand logo. Automatically updates the website header, footer,
+                Coming Soon page, Client Portal, and Admin console.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {currentSite.logoUrl && (
+              <button
+                type="button"
+                disabled={updateSiteMutation.isPending}
+                onClick={() => {
+                  setCsLogoUrl("");
+                  updateSiteMutation.mutate({
+                    comingSoonEnabled: currentSite.comingSoonEnabled,
+                    logoUrl: "",
+                    actionLabel: "Reset to default website logo",
+                  });
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-60"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Default
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={updateSiteMutation.isPending}
+              onClick={() =>
+                updateSiteMutation.mutate({
+                  comingSoonEnabled: currentSite.comingSoonEnabled,
+                  logoUrl: csLogoUrl,
+                  actionLabel: csLogoUrl
+                    ? "Main website logo updated!"
+                    : "Reset to default website logo",
+                })
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 text-xs font-semibold text-white transition disabled:opacity-60"
+            >
+              {updateSiteMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Save Main Logo
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-sm">
+          <ImageUpload value={csLogoUrl} onChange={setCsLogoUrl} />
+        </div>
+      </div>
+
+      {/* Client Portal Screenshot Protection Switch */}
+      <div
+        className={`rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          currentSite.screenshotProtectionEnabled
+            ? "border-blue-200 bg-blue-50/40"
+            : "border-slate-200 bg-white"
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+              currentSite.screenshotProtectionEnabled
+                ? "border-blue-200 bg-blue-100 text-blue-700"
+                : "border-slate-200 bg-slate-100 text-slate-500"
+            }`}
+          >
+            {currentSite.screenshotProtectionEnabled ? (
+              <ShieldCheck className="h-5 w-5" />
+            ) : (
+              <ShieldAlert className="h-5 w-5" />
+            )}
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Client Portal Screenshot Protection
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  currentSite.screenshotProtectionEnabled
+                    ? "bg-blue-100 text-blue-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {currentSite.screenshotProtectionEnabled ? "ENABLED" : "DISABLED"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {currentSite.screenshotProtectionEnabled
+                ? "Blurs & locks Client Portal pages on window blur/capture hotkeys, disables right-click/print/copy, and displays a security watermark."
+                : "Screenshot protection curtain, hotkey lock, copy lock, and watermark are currently turned off on Client Portal pages."}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={updateSiteMutation.isPending}
+          onClick={() =>
+            updateSiteMutation.mutate({
+              comingSoonEnabled: currentSite.comingSoonEnabled,
+              screenshotProtectionEnabled: !currentSite.screenshotProtectionEnabled,
+              actionLabel: currentSite.screenshotProtectionEnabled
+                ? "Screenshot protection DISABLED for Client Portal"
+                : "Screenshot protection ENABLED for Client Portal",
+            })
+          }
+          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white transition disabled:opacity-60 shrink-0 ${
+            currentSite.screenshotProtectionEnabled
+              ? "bg-slate-700 hover:bg-slate-800"
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
+        >
+          {updateSiteMutation.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : currentSite.screenshotProtectionEnabled ? (
+            <ShieldAlert className="h-3.5 w-3.5" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5" />
+          )}
+          {currentSite.screenshotProtectionEnabled ? "Disable Protection" : "Enable Protection"}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

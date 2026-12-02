@@ -5,13 +5,14 @@ import { adminLogin } from "@/lib/admin.functions";
 import { setAdminPassword } from "@/lib/use-admin";
 import { toast } from "sonner";
 import { ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
-import logoAsset from "@/assets/dev-logo.png.asset.json";
+import { useSiteLogo } from "@/lib/use-site-logo";
 
 export const Route = createFileRoute("/admin/login")({
   component: LoginPage,
 });
 
 function LoginPage() {
+  const siteLogoUrl = useSiteLogo();
   const [pw, setPw] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -62,7 +63,7 @@ function LoginPage() {
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl border border-slate-200 bg-slate-50 p-1.5 flex items-center justify-center shrink-0">
               <img
-                src={logoAsset.url}
+                src={siteLogoUrl}
                 className="h-full w-full object-contain"
                 alt="Dev Creative Works"
               />
