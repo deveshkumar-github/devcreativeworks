@@ -295,6 +295,7 @@ export function PaymentsTab({ password }: { password: string }) {
         payment_proofs: ex.paymentProofs,
         proofs_reset_at: ex.proofsResetAt ?? undefined,
         welcome_new_mode: nextEnabled,
+        upi_qr_url: ex.upiQrUrl || undefined,
       });
       return upsert({
         data: {
@@ -428,187 +429,222 @@ export function PaymentsTab({ password }: { password: string }) {
           description="Create a shareable payment link with UPI QR and milestone tracking."
         />
       ) : (
-        <div className="grid gap-3">
-          {filtered.map((p) => {
-            const insts: Inst[] = Array.isArray(p.installments) ? (p.installments as Inst[]) : [];
-            const total = Number(p.total_amount) || 0;
-            const paid = insts.filter((i) => i.paid).reduce((a, b) => a + Number(b.amount || 0), 0);
-            const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
-            const {
-              portalUid,
-              inviteCode,
-              clientPhones,
-              referralCode,
-              paymentProofs,
-              welcomeNewMode,
-            } = extractPortalData(p);
-            const url =
-              typeof window !== "undefined"
-                ? `${window.location.origin}/client-portal/${portalUid}`
-                : `/client-portal/${portalUid}`;
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1040px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="py-3.5 pl-5 pr-3">Client / Portal</th>
+                  <th className="px-3 py-3.5">Access Credentials</th>
+                  <th className="px-3 py-3.5">Payment Progress</th>
+                  <th className="px-3 py-3.5">Status &amp; Modes</th>
+                  <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {filtered.map((p) => {
+                  const insts: Inst[] = Array.isArray(p.installments)
+                    ? (p.installments as Inst[])
+                    : [];
+                  const total = Number(p.total_amount) || 0;
+                  const paid = insts
+                    .filter((i) => i.paid)
+                    .reduce((a, b) => a + Number(b.amount || 0), 0);
+                  const paidCount = insts.filter((i) => i.paid).length;
+                  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+                  const {
+                    portalUid,
+                    inviteCode,
+                    clientPhones,
+                    referralCode,
+                    paymentProofs,
+                    welcomeNewMode,
+                  } = extractPortalData(p);
+                  const url =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/client-portal/${portalUid}`
+                      : `/client-portal/${portalUid}`;
 
-            return (
-              <div
-                key={p.id as string}
-                className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-slate-300"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <div className="h-12 w-12 rounded-xl bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0 flex items-center justify-center">
-                    {p.logo_url ? (
-                      <img
-                        src={p.logo_url as string}
-                        className="w-full h-full object-contain p-1"
-                        alt=""
-                      />
-                    ) : (
-                      <Wallet className="w-5 h-5 text-slate-400" />
-                    )}
-                  </div>
+                  return (
+                    <tr
+                      key={p.id as string}
+                      className="group transition hover:bg-blue-50/30 align-middle"
+                    >
+                      {/* Client & Portal UID */}
+                      <td className="py-3.5 pl-5 pr-3">
+                        <div className="flex items-center gap-3 min-w-[230px] max-w-[290px]">
+                          <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden shrink-0 flex items-center justify-center">
+                            {p.logo_url ? (
+                              <img
+                                src={p.logo_url as string}
+                                className="w-full h-full object-contain p-1"
+                                alt=""
+                              />
+                            ) : (
+                              <Wallet className="w-4 h-4 text-slate-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900 truncate">
+                              {p.title as string}
+                            </div>
+                            <div
+                              className="mt-0.5 text-[11px] font-mono text-slate-500 truncate"
+                              title={`/client-portal/${portalUid}`}
+                            >
+                              /client-portal/{portalUid}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900 truncate">
-                        {p.title as string}
-                      </h3>
-                      <StatusBadge status={String(p.status ?? "active")} />
-                      {p.payment_locked ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200/70">
-                          <Lock className="h-3 w-3" /> Locked
-                        </span>
-                      ) : null}
-                      {p.dashboard_enabled ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
-                          <LayoutDashboard className="h-3 w-3" /> Dashboard
-                        </span>
-                      ) : null}
-                      {welcomeNewMode ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-200/80">
-                          <Sparkles className="h-3 w-3" /> NEW Mode
-                        </span>
-                      ) : null}
-                    </div>
+                      {/* Credentials: Phone, Invite Code, Referral Code */}
+                      <td className="px-3 py-3.5">
+                        <div className="flex flex-col gap-1.5 min-w-[210px]">
+                          {clientPhones.length > 0 ? (
+                            <span className="inline-flex w-fit items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/70 tabular-nums">
+                              <Phone className="h-3 w-3 shrink-0" />
+                              <span className="truncate max-w-[180px]">
+                                {clientPhones.join(", ")}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex w-fit items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                              <Phone className="h-3 w-3 shrink-0" /> No phone allotted
+                            </span>
+                          )}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70">
+                              <Ticket className="h-3 w-3" /> {inviteCode}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
+                              Ref: {referralCode}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-mono text-slate-500 truncate max-w-[260px]">
-                        /client-portal/{portalUid}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70">
-                        <Ticket className="h-3 w-3" /> Invite: {inviteCode}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
-                        Ref: {referralCode}
-                      </span>
-                      {clientPhones.length > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/70 tabular-nums">
-                          <Phone className="h-3 w-3" /> {clientPhones.join(", ")}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                          <Phone className="h-3 w-3" /> No phone allotted
-                        </span>
-                      )}
-                    </div>
+                      {/* Payment Progress */}
+                      <td className="px-3 py-3.5">
+                        <div className="min-w-[185px] max-w-[220px] space-y-1.5">
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-900 tabular-nums">
+                              ₹{paid.toLocaleString("en-IN")}{" "}
+                              <span className="font-normal text-slate-400">
+                                / ₹{total.toLocaleString("en-IN")}
+                              </span>
+                            </span>
+                            <span className="font-bold text-[#1565d8] tabular-nums">{pct}%</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                pct >= 100 ? "bg-emerald-500" : "bg-blue-600"
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="text-[11px] text-slate-500 tabular-nums">
+                            {insts.length > 0
+                              ? `${paidCount} of ${insts.length} milestones`
+                              : "Direct UPI portal"}
+                          </div>
+                        </div>
+                      </td>
 
-                    <div className="mt-3 max-w-md">
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-medium text-slate-700 tabular-nums">
-                          ₹{paid.toLocaleString("en-IN")}{" "}
-                          <span className="text-slate-400 font-normal">
-                            of ₹{total.toLocaleString("en-IN")}
-                          </span>
-                        </span>
-                        <span className="font-semibold text-slate-900 tabular-nums">{pct}%</span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            pct >= 100 ? "bg-emerald-500" : "bg-blue-600"
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                      {/* Status & Feature Flags */}
+                      <td className="px-3 py-3.5">
+                        <div className="flex flex-col items-start gap-1.5 min-w-[140px]">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <StatusBadge status={String(p.status ?? "active")} />
+                            {p.payment_locked ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200/70">
+                                <Lock className="h-3 w-3" /> Locked
+                              </span>
+                            ) : null}
+                            {p.dashboard_enabled ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
+                                <LayoutDashboard className="h-3 w-3" /> Dash
+                              </span>
+                            ) : null}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleNewMode.mutate({ row: p, nextEnabled: !welcomeNewMode })
+                            }
+                            disabled={toggleNewMode.isPending}
+                            title="Toggle Welcome Splash Animation (NEW Mode) for this client portal"
+                            className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition ${
+                              welcomeNewMode
+                                ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
+                                : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Sparkles
+                              className={`h-3 w-3 ${
+                                welcomeNewMode ? "text-violet-600" : "text-slate-400"
+                              }`}
+                            />
+                            NEW Mode: {welcomeNewMode ? "ON" : "OFF"}
+                          </button>
+                        </div>
+                      </td>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <CopyBtn text={url} />
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Open client payment page"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setProofsFor(p)}
-                      title="Review uploaded payment screenshots"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition"
-                    >
-                      <Receipt className="h-3.5 w-3.5 text-emerald-600" /> Proofs
-                      {paymentProofs.length > 0 && (
-                        <span className="rounded-full bg-emerald-600 px-1.5 py-0.2 text-[10px] font-semibold text-white tabular-nums">
-                          {paymentProofs.length}
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleNewMode.mutate({ row: p, nextEnabled: !welcomeNewMode })}
-                      disabled={toggleNewMode.isPending}
-                      title="Toggle Welcome Splash Animation (NEW Mode) for this client portal"
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
-                        welcomeNewMode
-                          ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
-                          : "border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Sparkles
-                        className={`h-3.5 w-3.5 ${welcomeNewMode ? "text-violet-600" : "text-slate-400"}`}
-                      />
-                      New Mode: {welcomeNewMode ? "ON" : "OFF"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleNewMode.mutate({ row: p, nextEnabled: !welcomeNewMode })}
-                      disabled={toggleNewMode.isPending}
-                      title="Toggle Welcome Splash Animation (NEW Mode) for this client portal"
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
-                        welcomeNewMode
-                          ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
-                          : "border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Sparkles
-                        className={`h-3.5 w-3.5 ${welcomeNewMode ? "text-violet-600" : "text-slate-400"}`}
-                      />
-                      New Mode: {welcomeNewMode ? "ON" : "OFF"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSessionsFor(p)}
-                      title="Manage Google Meet sessions"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      <Video className="h-3.5 w-3.5 text-blue-600" /> Sessions
-                    </button>
-                    <IconBtn onClick={() => setEditing(p)} title="Edit payment page">
-                      <Pencil className="h-3.5 w-3.5" />
-                    </IconBtn>
-                    <IconBtn
-                      onClick={() => setDeletingId(p.id as string)}
-                      title="Delete payment page"
-                      variant="danger"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </IconBtn>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                      {/* Actions */}
+                      <td className="py-3.5 pl-3 pr-5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <CopyBtn text={url} />
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Open client portal"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setProofsFor(p)}
+                            title="Review uploaded payment screenshots"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition"
+                          >
+                            <Receipt className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Proofs</span>
+                            {paymentProofs.length > 0 && (
+                              <span className="rounded-full bg-emerald-600 px-1.5 py-0.2 text-[10px] font-semibold text-white tabular-nums">
+                                {paymentProofs.length}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSessionsFor(p)}
+                            title="Manage Google Meet sessions"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200/80 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
+                          >
+                            <Video className="h-3.5 w-3.5 text-blue-600" />
+                            <span>Meets</span>
+                          </button>
+                          <IconBtn onClick={() => setEditing(p)} title="Edit payment page">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </IconBtn>
+                          <IconBtn
+                            onClick={() => setDeletingId(p.id as string)}
+                            title="Delete payment page"
+                            variant="danger"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </IconBtn>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -724,6 +760,7 @@ function PaymentForm({
   );
   const [notes, setNotes] = useState<DashNote[]>(extracted.visibleNotes);
   const [welcomeNewMode, setWelcomeNewMode] = useState<boolean>(extracted.welcomeNewMode);
+  const [upiQrUrl, setUpiQrUrl] = useState<string>(extracted.upiQrUrl);
 
   const totalInsts = insts.reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
@@ -737,6 +774,8 @@ function PaymentForm({
         const refCodeVal = referralCode.trim().toUpperCase() || extracted.referralCode;
         onSubmit({
           ...f,
+          upi_id: f.upi_id.trim(),
+          upi_name: f.upi_name.trim(),
           portal_uid: uidVal,
           invite_code: inviteVal,
           client_phone: phones.join(", "),
@@ -758,6 +797,7 @@ function PaymentForm({
             payment_proofs: extracted.paymentProofs,
             proofs_reset_at: extracted.proofsResetAt ?? undefined,
             welcome_new_mode: welcomeNewMode,
+            upi_qr_url: upiQrUrl.trim() || undefined,
           }),
         });
       }}
@@ -906,6 +946,13 @@ function PaymentForm({
           <TextInput value={f.upi_name} onChange={(v) => setF({ ...f, upi_name: v })} />
         </FieldRow>
       </div>
+
+      <FieldRow
+        label="Official Merchant UPI QR Image (Optional)"
+        hint="Recommended for PhonePe / GPay / Paytm Business QR"
+      >
+        <ImageUpload value={upiQrUrl} onChange={setUpiQrUrl} password={password} />
+      </FieldRow>
 
       <div className="grid sm:grid-cols-2 gap-4">
         <FieldRow label="WhatsApp confirmation number">

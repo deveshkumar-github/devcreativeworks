@@ -219,6 +219,49 @@ function maskUpiId(raw: string): string {
   return `******${tail}`;
 }
 
+function buildUpiUri({
+  pa,
+  pn,
+  amount,
+  note,
+}: {
+  pa: string;
+  pn: string;
+  amount: number;
+  note: string;
+}): string {
+  const cleanPa = pa.trim().replace(/\s+/g, "");
+  if (!cleanPa) return "";
+  const cleanPn =
+    pn
+      .trim()
+      .replace(/[^A-Za-z0-9 ._-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 50) || "Dev Creative Works";
+
+  // Keep raw '@' in pa= and %20 for spaces (URLSearchParams encodes '@' as '%40' and space as '+', which many UPI apps reject)
+  const parts = [`pa=${cleanPa}`, `pn=${encodeURIComponent(cleanPn)}`];
+
+  if (amount > 0) {
+    const formattedAm = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+    parts.push(`am=${formattedAm}`);
+  }
+
+  parts.push("cu=INR");
+
+  const cleanTn = note
+    .replace(/[^A-Za-z0-9 .-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 45);
+  if (cleanTn) {
+    parts.push(`tn=${encodeURIComponent(cleanTn)}`);
+  }
+
+  return `upi://pay?${parts.join("&")}`;
+}
+
 export function QRModal({
   portalUid,
   installmentId,
@@ -226,11 +269,13 @@ export function QRModal({
   label,
   upiId,
   upiName,
+  upiQrUrl = "",
   whatsappNumber,
   projectTitle,
   hasActiveDiscounts = false,
   initialAppliedDiscount = null,
   onAppliedDiscountChange,
+  doneLabel = "Done",
   onClose,
 }: {
   portalUid: string;
@@ -239,15 +284,21 @@ export function QRModal({
   label: string;
   upiId: string;
   upiName: string;
+  upiQrUrl?: string;
   whatsappNumber: string;
   projectTitle: string;
   hasActiveDiscounts?: boolean;
   initialAppliedDiscount?: AppliedDiscount | null;
   onAppliedDiscountChange?: (d: AppliedDiscount | null) => void;
+  doneLabel?: string;
   onClose: () => void;
 }) {
   const validateDiscountFn = useServerFn(validateDiscountCode);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const trimmedUpiQrUrl = upiQrUrl.trim();
+  const [qrMode, setQrMode] = useState<"official" | "amount">(
+    trimmedUpiQrUrl ? "official" : "amount",
+  );
   const [confirmed, setConfirmed] = useState(false);
   const [submittedProof, setSubmittedProof] = useState<PaymentProof | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -308,26 +359,27 @@ export function QRModal({
     }
   }
 
-  const upiUrl = useMemo(() => {
-    const params = new URLSearchParams({
-      pa: upiId,
-      pn: upiName,
-      am: payableAmount.toFixed(2),
-      cu: "INR",
-      tn: `${projectTitle} - ${label}`.slice(0, 80),
-    });
-    return `upi://pay?${params.toString()}`;
-  }, [upiId, upiName, payableAmount, label, projectTitle]);
+  const upiUrl = useMemo(
+    () =>
+      buildUpiUri({
+        pa: upiId,
+        pn: upiName,
+        amount: payableAmount,
+        note: `${projectTitle} - ${label}`,
+      }),
+    [upiId, upiName, payableAmount, label, projectTitle],
+  );
 
   useEffect(() => {
-    if (canvasRef.current && upiId) {
+    if (qrMode !== "official" && canvasRef.current && upiUrl) {
       QRCode.toCanvas(canvasRef.current, upiUrl, {
-        width: 220,
-        margin: 1,
-        color: { dark: "#0f172a", light: "#ffffff" },
+        width: 224,
+        margin: 3,
+        errorCorrectionLevel: "M",
+        color: { dark: "#000000", light: "#ffffff" },
       }).catch(() => {});
     }
-  }, [upiUrl, upiId]);
+  }, [upiUrl, qrMode]);
 
   const utrSuffix = submittedProof?.utr_ref
     ? `%0A*UTR:* ${encodeURIComponent(submittedProof.utr_ref)}`
@@ -381,47 +433,90 @@ export function QRModal({
         </div>
 
         {!confirmed ? (
-          <div className="p-6">
-            {upiId ? (
+          <div className="p-6 max-h-[82vh] overflow-y-auto">
+            {upiId || trimmedUpiQrUrl ? (
               <>
-                <div className="mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
-                  <canvas ref={canvasRef} className="block rounded-lg" />
+                <div className="mx-auto w-fit rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs">
+                  {qrMode === "official" && trimmedUpiQrUrl ? (
+                    <img
+                      src={trimmedUpiQrUrl}
+                      alt="UPI QR Code"
+                      className="block h-[224px] w-[224px] rounded-lg object-contain bg-white"
+                    />
+                  ) : (
+                    <canvas ref={canvasRef} className="block rounded-lg" />
+                  )}
                 </div>
 
-                <p className="text-center text-xs text-slate-500 mt-3 inline-flex w-full items-center justify-center gap-1.5">
+                <p className="text-center text-xs text-slate-600 mt-3 inline-flex w-full items-center justify-center gap-1.5">
                   <QrCode className="w-3.5 h-3.5 text-slate-400" /> Scan with GPay, PhonePe, or
                   Paytm
                 </p>
 
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                      UPI ID
-                    </div>
-                    <div className="text-xs font-mono font-medium text-slate-800 truncate">
-                      {maskUpiId(upiId)}
-                    </div>
+                {qrMode !== "amount" && (
+                  <p className="mt-1 text-center text-[11px] font-semibold text-[#1565d8] tabular-nums">
+                    Enter {formatINR(payableAmount)} inside your UPI app
+                  </p>
+                )}
+
+                {upiId && trimmedUpiQrUrl && (
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setQrMode("official")}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                        qrMode === "official"
+                          ? "border-blue-600 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Verified QR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrMode("amount")}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                        qrMode === "amount"
+                          ? "border-blue-600 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Auto-Fill {formatINR(payableAmount)}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(upiId);
-                      setCopiedUpi(true);
-                      setTimeout(() => setCopiedUpi(false), 1500);
-                    }}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition shrink-0"
-                  >
-                    {copiedUpi ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" /> Copy
-                      </>
-                    )}
-                  </button>
-                </div>
+                )}
+
+                {upiId && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                        UPI ID
+                      </div>
+                      <div className="text-xs font-mono font-medium text-slate-800 truncate">
+                        {maskUpiId(upiId)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(upiId.trim());
+                        setCopiedUpi(true);
+                        setTimeout(() => setCopiedUpi(false), 1500);
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition shrink-0"
+                    >
+                      {copiedUpi ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" /> Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <div className="text-center text-sm text-slate-500 py-6">
@@ -486,7 +581,7 @@ export function QRModal({
               onClick={() => setConfirmed(true)}
               className="mt-3 h-10 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-medium text-white shadow-2xs transition flex items-center justify-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4" /> I&apos;ve completed payment
+              <CheckCircle2 className="w-4 h-4" /> Done · Upload Screenshot
             </button>
           </div>
         ) : submittedProof ? (
@@ -510,9 +605,9 @@ export function QRModal({
             <button
               type="button"
               onClick={onClose}
-              className="mt-2 w-full text-xs font-medium text-slate-500 hover:text-slate-800 py-2"
+              className="mt-2 h-10 w-full rounded-xl bg-slate-900 hover:bg-blue-600 text-xs font-semibold text-white transition"
             >
-              Done
+              {doneLabel}
             </button>
           </motion.div>
         ) : (

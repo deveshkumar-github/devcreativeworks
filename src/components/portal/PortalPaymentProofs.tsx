@@ -35,6 +35,7 @@ export function PaymentScreenshotUploadForm({
   presetNote = "",
   lockTarget = false,
   compact = false,
+  submitLabel = "Submit Payment Screenshot",
   onSubmitted,
 }: {
   portalUid: string;
@@ -45,6 +46,7 @@ export function PaymentScreenshotUploadForm({
   presetNote?: string;
   lockTarget?: boolean;
   compact?: boolean;
+  submitLabel?: string;
   onSubmitted?: (proof: PaymentProof) => void;
 }) {
   const qc = useQueryClient();
@@ -315,7 +317,7 @@ export function PaymentScreenshotUploadForm({
         ) : (
           <CheckCircle2 className="h-4 w-4" />
         )}
-        {submitMutation.isPending ? "Saving screenshot..." : "Submit Payment Screenshot"}
+        {submitMutation.isPending ? "Saving screenshot..." : submitLabel}
       </button>
     </div>
   );
@@ -324,10 +326,12 @@ export function PaymentScreenshotUploadForm({
 export function PaymentProofModal({
   portalUid,
   installment,
+  submitLabel,
   onClose,
 }: {
   portalUid: string;
   installment: Installment;
+  submitLabel?: string;
   onClose: () => void;
 }) {
   return (
@@ -373,6 +377,7 @@ export function PaymentProofModal({
             presetAmount={Number(installment.amount) || 0}
             lockTarget
             compact
+            submitLabel={submitLabel}
             onSubmitted={() => onClose()}
           />
         </div>

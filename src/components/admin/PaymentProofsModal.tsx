@@ -158,6 +158,7 @@ export function PaymentProofsManager({
         payment_proofs: effectiveProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
         welcome_new_mode: extracted.welcomeNewMode,
+        upi_qr_url: extracted.upiQrUrl || undefined,
       });
 
       return upsert({
@@ -196,6 +197,7 @@ export function PaymentProofsManager({
         payment_proofs: [],
         proofs_reset_at: resetAt,
         welcome_new_mode: extracted.welcomeNewMode,
+        upi_qr_url: extracted.upiQrUrl || undefined,
       });
 
       await upsert({

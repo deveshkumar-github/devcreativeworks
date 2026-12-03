@@ -122,6 +122,7 @@ export function ReferralsTab({ password }: { password: string }) {
               payment_proofs: meta.paymentProofs,
               proofs_reset_at: meta.proofsResetAt ?? undefined,
               welcome_new_mode: meta.welcomeNewMode,
+              upi_qr_url: meta.upiQrUrl || undefined,
             }),
           },
         },

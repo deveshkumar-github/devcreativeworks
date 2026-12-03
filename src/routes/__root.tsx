@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
+import { AutoDeployRefresh } from "../components/site/AutoDeployRefresh";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DEFAULT_SITE_SETTINGS, getSiteSettings } from "../lib/site-settings.functions";
 
@@ -167,6 +168,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <AutoDeployRefresh />
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

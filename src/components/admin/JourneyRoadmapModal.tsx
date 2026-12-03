@@ -152,6 +152,7 @@ export function JourneyRoadmapManager({
         payment_proofs: extracted.paymentProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
         welcome_new_mode: extracted.welcomeNewMode,
+        upi_qr_url: extracted.upiQrUrl || undefined,
       });
 
       return upsert({
