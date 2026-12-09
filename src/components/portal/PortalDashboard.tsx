@@ -4,8 +4,6 @@ import {
   AlertTriangle,
   Check,
   ChevronDown,
-  ChevronsDownUp,
-  ChevronsUpDown,
   Info,
   LayoutDashboard,
   Lock,
@@ -31,7 +29,6 @@ export function PortalDashboard({
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   const [filter, setFilter] = useState<"all" | "done" | "pending" | "locked">("all");
   const [search, setSearch] = useState("");
-  const [expandSeed, setExpandSeed] = useState<{ open: boolean; v: number }>({ open: true, v: 0 });
 
   const visiblePages = pages.filter((p) => matchesFilter(p, filter, search));
 
@@ -94,7 +91,7 @@ export function PortalDashboard({
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="relative flex-1 sm:w-48">
+                <div className="relative flex-1 sm:w-56">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
@@ -114,18 +111,6 @@ export function PortalDashboard({
                     </button>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setExpandSeed((s) => ({ open: !s.open, v: s.v + 1 }))}
-                  title={expandSeed.open ? "Collapse all" : "Expand all"}
-                  className="portal-no-print inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 shrink-0"
-                >
-                  {expandSeed.open ? (
-                    <ChevronsDownUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronsUpDown className="h-3.5 w-3.5" />
-                  )}
-                </button>
               </div>
             </div>
 
@@ -134,15 +119,13 @@ export function PortalDashboard({
                 No matching pages or features.
               </div>
             ) : (
-              <div className={`grid gap-3 ${columns === 2 ? "md:grid-cols-2" : "grid-cols-1"}`}>
+              <div
+                className={`grid items-start gap-3 ${
+                  columns === 2 ? "md:grid-cols-2" : "grid-cols-1"
+                }`}
+              >
                 {visiblePages.map((p, i) => (
-                  <SectionModuleCard
-                    key={`${p.id || i}-${expandSeed.v}`}
-                    page={p}
-                    defaultOpen={expandSeed.open}
-                    filter={filter}
-                    search={search}
-                  />
+                  <SectionModuleCard key={p.id || i} page={p} filter={filter} search={search} />
                 ))}
               </div>
             )}
@@ -165,18 +148,61 @@ export function PortalDashboard({
 
 function SectionModuleCard({
   page,
-  defaultOpen,
   filter,
   search,
 }: {
   page: DashPage;
-  defaultOpen: boolean;
   filter: "all" | "done" | "pending" | "locked";
   search: string;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const hasKids = !!page.children?.length;
   const stats = countPages([page]);
+  const isOpen = hasKids && (open || search.trim().length > 0);
+
+  const rowContent = (
+    <>
+      {hasKids && (
+        <span className="h-5 w-5 flex items-center justify-center text-slate-400 shrink-0">
+          <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
+        </span>
+      )}
+
+      <div
+        className={`h-4 w-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
+          page.checked
+            ? "bg-emerald-500 border-emerald-500 text-white"
+            : "border-slate-300 bg-white"
+        }`}
+      >
+        {page.checked && <Check className="w-3 h-3" strokeWidth={3} />}
+      </div>
+
+      <span
+        className={`text-sm flex-1 min-w-0 truncate ${
+          page.locked
+            ? "text-amber-950 font-semibold"
+            : page.checked
+              ? "text-slate-900 font-semibold"
+              : "text-slate-800 font-medium"
+        }`}
+      >
+        {page.label}
+      </span>
+
+      {hasKids && (
+        <span className="rounded-md bg-white border border-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums shrink-0">
+          {stats.done}/{stats.total}
+        </span>
+      )}
+
+      {page.locked && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 border border-amber-200/80 shrink-0">
+          <Lock className="w-3 h-3" /> Approved
+        </span>
+      )}
+    </>
+  );
 
   return (
     <div
@@ -188,58 +214,20 @@ function SectionModuleCard({
             : "bg-slate-50/50 border-slate-200/80"
       }`}
     >
-      <div className="flex items-center gap-2.5 px-3.5 py-2.5">
-        {hasKids ? (
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            className="h-5 w-5 flex items-center justify-center text-slate-400 hover:text-slate-800 shrink-0"
-            aria-label={open ? "Collapse section" : "Expand section"}
-          >
-            <ChevronDown className={`w-4 h-4 transition-transform ${open ? "" : "-rotate-90"}`} />
-          </button>
-        ) : (
-          <span className="w-5 shrink-0 flex items-center justify-center">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-          </span>
-        )}
-
-        <div
-          className={`h-4 w-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
-            page.checked
-              ? "bg-emerald-500 border-emerald-500 text-white"
-              : "border-slate-300 bg-white"
-          }`}
+      {hasKids ? (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={isOpen}
+          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-black/[0.02] rounded-xl transition"
         >
-          {page.checked && <Check className="w-3 h-3" strokeWidth={3} />}
-        </div>
+          {rowContent}
+        </button>
+      ) : (
+        <div className="flex items-center gap-2.5 px-3.5 py-2.5">{rowContent}</div>
+      )}
 
-        <span
-          className={`text-sm flex-1 min-w-0 truncate ${
-            page.locked
-              ? "text-amber-950 font-semibold"
-              : page.checked
-                ? "text-slate-900 font-semibold"
-                : "text-slate-800 font-medium"
-          }`}
-        >
-          {page.label}
-        </span>
-
-        {hasKids && (
-          <span className="rounded-md bg-white border border-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums shrink-0">
-            {stats.done}/{stats.total}
-          </span>
-        )}
-
-        {page.locked && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 border border-amber-200/80 shrink-0">
-            <Lock className="w-3 h-3" /> Approved
-          </span>
-        )}
-      </div>
-
-      {hasKids && open && (
+      {isOpen && (
         <ul className="border-t border-slate-200/60 bg-white/80 rounded-b-xl px-3 py-2 space-y-1">
           {page.children!.map((c, i) => (
             <NestedPageRow key={c.id || i} page={c} depth={0} filter={filter} search={search} />
@@ -261,14 +249,18 @@ function NestedPageRow({
   filter: "all" | "done" | "pending" | "locked";
   search: string;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   if (!matchesFilter(page, filter, search)) return null;
   const hasKids = !!page.children?.length;
+  const isOpen = hasKids && (open || search.trim().length > 0);
 
   return (
     <li>
       <div
+        onClick={hasKids ? () => setOpen((v) => !v) : undefined}
         className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition ${
+          hasKids ? "cursor-pointer hover:bg-slate-100/70" : ""
+        } ${
           page.locked
             ? "bg-amber-50/80 text-amber-950"
             : page.checked
@@ -277,17 +269,13 @@ function NestedPageRow({
         }`}
         style={{ marginLeft: depth * 14 }}
       >
-        {hasKids ? (
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            className="h-4 w-4 flex items-center justify-center text-slate-400 shrink-0"
-          >
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform ${open ? "" : "-rotate-90"}`}
-            />
-          </button>
-        ) : null}
+        {hasKids && (
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+              isOpen ? "" : "-rotate-90"
+            }`}
+          />
+        )}
 
         <div
           className={`h-3.5 w-3.5 rounded flex items-center justify-center shrink-0 border ${
@@ -308,7 +296,7 @@ function NestedPageRow({
         )}
       </div>
 
-      {hasKids && open && (
+      {isOpen && (
         <ul className="mt-1 space-y-1">
           {page.children!.map((c, i) => (
             <NestedPageRow

@@ -35,10 +35,10 @@ import {
 import { ExecutiveHero, PortalCommandModal } from "./PortalAdvancedHeader";
 import {
   DiscountCodeCard,
-  LaunchCard,
   LockedPaymentBanner,
   PaymentScheduleCard,
   PaymentSummaryCard,
+  TopBarLaunchCountdown,
 } from "./PortalOverview";
 import { getActiveDiscountMeta, type AppliedDiscount } from "@/lib/discount.functions";
 import { PortalDashboard } from "./PortalDashboard";
@@ -143,10 +143,10 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }> = [
-      { id: "all", label: "Command Hub", shortLabel: "All", icon: LayoutGrid },
-      { id: "overview", label: "Payments", shortLabel: "Pay", icon: Wallet },
-      ...(payment.dashboard_enabled
-        ? [
+    { id: "all", label: "Command Hub", shortLabel: "All", icon: LayoutGrid },
+    { id: "overview", label: "Payments", shortLabel: "Pay", icon: Wallet },
+    ...(payment.dashboard_enabled
+      ? [
           {
             id: "dashboard" as const,
             label: "Deliverables",
@@ -154,21 +154,21 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
             icon: LayoutDashboard,
           },
         ]
-        : []),
-      {
-        id: "sessions",
-        label: "Meetings",
-        shortLabel: "Meets",
-        icon: Video,
-        badge: upcomingSessions.length > 0 ? upcomingSessions.length : undefined,
-      },
-      {
-        id: "referrals",
-        label: "My Referrals",
-        shortLabel: "Refer",
-        icon: Gift,
-      },
-    ];
+      : []),
+    {
+      id: "sessions",
+      label: "Meetings",
+      shortLabel: "Meets",
+      icon: Video,
+      badge: upcomingSessions.length > 0 ? upcomingSessions.length : undefined,
+    },
+    {
+      id: "referrals",
+      label: "My Referrals",
+      shortLabel: "Refer",
+      icon: Gift,
+    },
+  ];
 
   const activeTabLabel = tabs.find((t) => t.id === tab)?.label ?? "Command Hub";
   const qrAmount = selected ? Number(selected.amount) : Number(customAmount) || 0;
@@ -286,31 +286,34 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
               key={t.id}
               type="button"
               onClick={() => selectTab(t.id)}
-              className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${active
+              className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                active
                   ? "text-white"
                   : isReferrals
                     ? "border border-orange-200/80 bg-gradient-to-r from-orange-50/90 via-pink-50/75 to-amber-50/90 text-orange-700 hover:border-orange-300"
                     : "text-slate-600 hover:bg-blue-50/70 hover:text-[#1565d8]"
-                }`}
+              }`}
             >
               {active && (
                 <motion.span
                   layoutId="portalSidebarPill"
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  className={`absolute inset-0 rounded-xl shadow-xs ${isReferrals
+                  className={`absolute inset-0 rounded-xl shadow-xs ${
+                    isReferrals
                       ? "bg-gradient-to-r from-[#f97316] via-[#ec4899] to-[#8b5cf6]"
                       : "bg-gradient-to-r from-[#1565d8] to-[#2563eb]"
-                    }`}
+                  }`}
                 />
               )}
               <span className="relative z-10 inline-flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110 group-hover:rotate-3 ${active
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110 group-hover:rotate-3 ${
+                    active
                       ? "bg-white/20 text-white"
                       : isReferrals
                         ? "bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white shadow-2xs"
                         : "bg-blue-50 text-[#1565d8]"
-                    }`}
+                  }`}
                 >
                   <Icon className="h-4 w-4" />
                 </span>
@@ -318,18 +321,20 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
               </span>
               {isReferrals ? (
                 <span
-                  className={`relative z-10 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${active
+                  className={`relative z-10 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                    active
                       ? "bg-white/25 text-white"
                       : "bg-gradient-to-r from-[#f97316] to-[#ec4899] text-white shadow-2xs"
-                    }`}
+                  }`}
                 >
                   <Sparkles className="h-2.5 w-2.5" /> Perks
                 </span>
               ) : (
                 typeof t.badge === "number" && (
                   <span
-                    className={`relative z-10 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${active ? "bg-white/25 text-white" : "bg-[#f97316] text-white"
-                      }`}
+                    className={`relative z-10 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active ? "bg-white/25 text-white" : "bg-[#f97316] text-white"
+                    }`}
                   >
                     {t.badge}
                   </span>
@@ -348,10 +353,11 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
             </div>
             <div className="mt-2 h-2 rounded-full bg-white overflow-hidden border border-blue-100">
               <div
-                className={`h-full rounded-full transition-all ${progressPct >= 100
+                className={`h-full rounded-full transition-all ${
+                  progressPct >= 100
                     ? "bg-emerald-500"
                     : "bg-gradient-to-r from-[#1565d8] to-[#f97316]"
-                  }`}
+                }`}
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -545,6 +551,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <TopBarLaunchCountdown launchAt={launchAt} variant="desktop" />
                 <button
                   type="button"
                   onClick={() => {
@@ -568,6 +575,7 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                 )}
               </div>
             </div>
+            <TopBarLaunchCountdown launchAt={launchAt} variant="mobile" />
           </header>
 
           {/* Main Content */}
@@ -652,8 +660,9 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                       <button
                         type="button"
                         onClick={() => selectTab("referrals")}
-                        className={`flex items-center gap-2.5 rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-pink-50/70 to-amber-50 p-3 text-left shadow-2xs active:scale-[0.98] transition ${!payment.dashboard_enabled ? "col-span-2" : ""
-                          }`}
+                        className={`flex items-center gap-2.5 rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-pink-50/70 to-amber-50 p-3 text-left shadow-2xs active:scale-[0.98] transition ${
+                          !payment.dashboard_enabled ? "col-span-2" : ""
+                        }`}
                       >
                         <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white flex items-center justify-center shrink-0 shadow-2xs">
                           <Gift className="h-4 w-4" />
@@ -683,11 +692,8 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                       dashboardEnabled={!!payment.dashboard_enabled}
                       scopeDone={scopeStats.done}
                       scopeTotal={scopeStats.total}
-                      scopeLocked={scopeStats.locked}
                       scopePct={scopePct}
-                      launchAt={launchAt}
                       nextMeeting={upcomingSessions[0]}
-                      completedMeetingsCount={completedSessions.length}
                       onPayRemaining={openPayRemaining}
                       onPayCustom={openPayCustom}
                       onPayInstallment={(inst) => {
@@ -724,8 +730,6 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                       </div>
 
                       <div className="lg:col-span-5 space-y-6">
-                        <LaunchCard launchAt={launchAt} />
-
                         <PortalSessions upcoming={upcomingSessions} completed={completedSessions} />
                       </div>
                     </div>
@@ -811,30 +815,33 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                   key={t.id}
                   type="button"
                   onClick={() => selectTab(t.id)}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${active
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold active:scale-95 transition ${
+                    active
                       ? isReferrals
                         ? "text-orange-600"
                         : "text-[#1565d8]"
                       : isReferrals
                         ? "text-orange-600/90 hover:text-orange-700"
                         : "text-slate-500 hover:text-slate-800"
-                    }`}
+                  }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="portalMobileDockPill"
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className={`absolute inset-0 rounded-xl border ${isReferrals
+                      className={`absolute inset-0 rounded-xl border ${
+                        isReferrals
                           ? "bg-gradient-to-br from-orange-50 via-pink-50 to-amber-50 border-orange-200"
                           : "bg-blue-50/90 border-blue-100"
-                        }`}
+                      }`}
                     />
                   )}
                   <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
                     <div className="relative">
                       <Icon
-                        className={`w-[18px] h-[18px] transition-transform ${active ? "scale-110" : ""
-                          }`}
+                        className={`w-[18px] h-[18px] transition-transform ${
+                          active ? "scale-110" : ""
+                        }`}
                       />
                       {isReferrals && (
                         <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-gradient-to-r from-[#f97316] to-[#ec4899] ring-2 ring-white animate-pulse" />

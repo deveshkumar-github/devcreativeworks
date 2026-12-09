@@ -2,11 +2,7 @@ import { motion } from "motion/react";
 import {
   ArrowRight,
   Calendar,
-  CheckCircle2,
-  Code2,
-  Flag,
   Lock,
-  Rocket,
   Search,
   ShieldCheck,
   Sparkles,
@@ -88,11 +84,8 @@ export function ExecutiveHero({
   dashboardEnabled,
   scopeDone,
   scopeTotal,
-  scopeLocked,
   scopePct,
-  launchAt,
   nextMeeting,
-  completedMeetingsCount,
   onPayRemaining,
   onPayCustom,
   onPayInstallment,
@@ -111,81 +104,14 @@ export function ExecutiveHero({
   dashboardEnabled: boolean;
   scopeDone: number;
   scopeTotal: number;
-  scopeLocked: number;
   scopePct: number;
-  launchAt: string | null;
   nextMeeting?: MeetSession;
-  completedMeetingsCount: number;
   onPayRemaining: () => void;
   onPayCustom: () => void;
   onPayInstallment: (inst: Installment) => void;
   onNavigate: (tab: PortalTab) => void;
 }) {
   const nextDue = installments.find((i) => !i.paid);
-  const launchDate = launchAt ? new Date(launchAt) : null;
-  const validLaunch = launchDate && !isNaN(launchDate.getTime());
-  const isLaunched = validLaunch && launchDate!.getTime() <= Date.now();
-
-  const stages = [
-    {
-      label: "Kickoff",
-      detail: dashboardEnabled ? `${scopeTotal} items` : "Active",
-      state: "done" as const,
-      icon: Flag,
-    },
-    {
-      label: "Development",
-      detail: dashboardEnabled ? `${scopePct}% built` : "In progress",
-      state:
-        !dashboardEnabled || scopePct >= 100
-          ? ("done" as const)
-          : scopePct > 0
-            ? ("active" as const)
-            : ("upcoming" as const),
-      icon: Code2,
-    },
-    {
-      label: "Review",
-      detail:
-        scopeLocked > 0
-          ? `${scopeLocked} approved`
-          : completedMeetingsCount > 0
-            ? `${completedMeetingsCount} calls`
-            : "Scheduled",
-      state:
-        scopeLocked > 0 || completedMeetingsCount > 0
-          ? scopePct >= 100
-            ? ("done" as const)
-            : ("active" as const)
-          : ("upcoming" as const),
-      icon: CheckCircle2,
-    },
-    {
-      label: "Settlement",
-      detail: remaining === 0 && total > 0 ? "Paid 100%" : `${progressPct}% paid`,
-      state:
-        remaining === 0 && total > 0
-          ? ("done" as const)
-          : paidAmount > 0
-            ? ("active" as const)
-            : ("upcoming" as const),
-      icon: Wallet,
-    },
-    {
-      label: "Launch",
-      detail: isLaunched
-        ? "Live"
-        : validLaunch
-          ? launchDate!.toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-          : "TBD",
-      state: isLaunched
-        ? ("done" as const)
-        : validLaunch
-          ? ("active" as const)
-          : ("upcoming" as const),
-      icon: Rocket,
-    },
-  ];
 
   return (
     <motion.section
@@ -397,58 +323,6 @@ export function ExecutiveHero({
                 </span>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* 5-Step Project Lifecycle Stepper (Swipeable App Cards on Mobile) */}
-        <div className="pt-4 sm:pt-5 border-t border-slate-100">
-          <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-1 sm:pb-0 sm:grid sm:grid-cols-5">
-            {stages.map((st, idx) => {
-              const Icon = st.icon;
-              const isDone = st.state === "done";
-              const isActive = st.state === "active";
-              return (
-                <motion.div
-                  key={st.label}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.05 * idx }}
-                  whileHover={{ y: -3 }}
-                  className={`group min-w-[132px] sm:min-w-0 snap-start shrink-0 rounded-2xl border px-3.5 py-3 transition ${
-                    isActive
-                      ? "border-blue-200 bg-gradient-to-br from-blue-50/90 to-white shadow-2xs"
-                      : isDone
-                        ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white shadow-2xs"
-                        : "border-slate-200/80 bg-slate-50/60"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold text-slate-400 tabular-nums">
-                      0{idx + 1}
-                    </span>
-                    <span
-                      className={`h-7 w-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110 group-hover:rotate-6 ${
-                        isDone
-                          ? "bg-emerald-500 text-white shadow-2xs"
-                          : isActive
-                            ? "bg-[#1565d8] text-white shadow-2xs"
-                            : "bg-white border border-slate-200 text-slate-400"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                  <div className="mt-2 text-xs font-semibold text-slate-900">{st.label}</div>
-                  <div
-                    className={`text-[11px] font-semibold tabular-nums ${
-                      isDone ? "text-emerald-700" : isActive ? "text-[#1565d8]" : "text-slate-500"
-                    }`}
-                  >
-                    {st.detail}
-                  </div>
-                </motion.div>
-              );
-            })}
           </div>
         </div>
       </div>

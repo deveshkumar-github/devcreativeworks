@@ -840,18 +840,18 @@ function PaymentForm({
               </button>
             </div>
           </FieldRow>
-          <FieldRow label="Unique Portal UID" hint="Long ID">
+          <FieldRow label="Unique Portal UID" hint="UUID">
             <div className="flex items-center gap-1.5">
               <TextInput
                 value={portalUid}
                 onChange={(v) => setPortalUid(v.replace(/[^A-Za-z0-9-]/g, ""))}
-                placeholder="DCW-X7k9Q2m-V4Bz8Ln..."
+                placeholder="cd5b6222-87a8-4a88-a42c-3cf401078d4c"
                 required
               />
               <button
                 type="button"
-                onClick={() => setPortalUid(generatePortalUid(f.slug || f.title))}
-                title="Generate new long unique ID"
+                onClick={() => setPortalUid(generatePortalUid())}
+                title="Generate new unique ID"
                 className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center justify-center"
               >
                 <RefreshCw className="h-3.5 w-3.5" />

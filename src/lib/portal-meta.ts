@@ -69,51 +69,27 @@ export function parsePhoneList(raw: string): string[] {
     .filter(Boolean);
 }
 
-const UID_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const UID_LOWER = "abcdefghijklmnopqrstuvwxyz";
-const UID_DIGITS = "0123456789";
-const UID_ALL = UID_UPPER + UID_LOWER + UID_DIGITS;
+/** Generate a standard UUID v4 portal UID (e.g., "cd5b6222-87a8-4a88-a42c-3cf401078d4c"). */
+export function generatePortalUid(_seed?: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().toLowerCase();
+  }
 
-function randomIndex(max: number): number {
+  const bytes = new Uint8Array(16);
   if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    return buf[0] % max;
-  }
-  return Math.floor(Math.random() * max);
-}
-
-/** Generate a long (~56 char), unguessable portal UID containing only mixed letters (A-Z, a-z), numbers (0-9), and hyphens (-). */
-export function generatePortalUid(seed?: string): string {
-  const cleanSeed = (seed || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
-
-  // Guarantee mixed uppercase, lowercase, and digits
-  const chars: string[] = [
-    UID_UPPER[randomIndex(UID_UPPER.length)],
-    UID_UPPER[randomIndex(UID_UPPER.length)],
-    UID_LOWER[randomIndex(UID_LOWER.length)],
-    UID_LOWER[randomIndex(UID_LOWER.length)],
-    UID_DIGITS[randomIndex(UID_DIGITS.length)],
-    UID_DIGITS[randomIndex(UID_DIGITS.length)],
-  ];
-
-  const targetCharLength = 42;
-  while (chars.length < targetCharLength) {
-    chars.push(UID_ALL[randomIndex(UID_ALL.length)]);
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
   }
 
-  for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = randomIndex(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
+  // Set RFC 4122 version (4) and variant (10xx) bits
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
 
-  // Group into readable 7-character hyphenated segments
-  const body =
-    chars
-      .join("")
-      .match(/.{1,7}/g)
-      ?.join("-") || chars.join("");
-  return cleanSeed ? `${cleanSeed}-${body}` : `DCW-${body}`;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 const INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

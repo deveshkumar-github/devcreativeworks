@@ -185,15 +185,14 @@ export function PaymentScheduleCard({
                   key={inst.id || i}
                   title={`${inst.label} — ${formatINR(Number(inst.amount) || 0)} (${paid ? "Paid" : verifying ? "Verification in Progress" : "Due"})`}
                   style={{ width: `${pct}%` }}
-                  className={`h-full rounded-full transition-all ${
-                    paid
-                      ? "bg-emerald-500"
-                      : verifying
-                        ? "bg-amber-400"
-                        : paymentLocked
-                          ? "bg-amber-300"
-                          : "bg-blue-500/75"
-                  }`}
+                  className={`h-full rounded-full transition-all ${paid
+                    ? "bg-emerald-500"
+                    : verifying
+                      ? "bg-amber-400"
+                      : paymentLocked
+                        ? "bg-amber-300"
+                        : "bg-blue-500/75"
+                    }`}
                 />
               );
             })}
@@ -215,23 +214,21 @@ export function PaymentScheduleCard({
             return (
               <li
                 key={inst.id || i}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
-                  paid
-                    ? "bg-emerald-50/40 border-emerald-200/80"
-                    : verifying
-                      ? "bg-amber-50/40 border-amber-200/90"
-                      : "bg-white border-slate-200/80 hover:border-slate-300"
-                }`}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5 transition ${paid
+                  ? "bg-emerald-50/40 border-emerald-200/80"
+                  : verifying
+                    ? "bg-amber-50/40 border-amber-200/90"
+                    : "bg-white border-slate-200/80 hover:border-slate-300"
+                  }`}
               >
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
-                    className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${
-                      paid
-                        ? "bg-emerald-100 text-emerald-700"
-                        : verifying
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-slate-100 text-slate-600"
-                    }`}
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${paid
+                      ? "bg-emerald-100 text-emerald-700"
+                      : verifying
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-slate-100 text-slate-600"
+                      }`}
                   >
                     {paid ? (
                       <CheckCircle2 className="h-4 w-4" />
@@ -247,17 +244,16 @@ export function PaymentScheduleCard({
                         {inst.label}
                       </span>
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          paid
-                            ? "bg-emerald-100 text-emerald-700"
-                            : verifying
-                              ? "bg-amber-100 text-amber-800"
-                              : rejected
-                                ? "bg-rose-100 text-rose-700"
-                                : paymentLocked
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-slate-100 text-slate-600"
-                        }`}
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${paid
+                          ? "bg-emerald-100 text-emerald-700"
+                          : verifying
+                            ? "bg-amber-100 text-amber-800"
+                            : rejected
+                              ? "bg-rose-100 text-rose-700"
+                              : paymentLocked
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-600"
+                          }`}
                       >
                         {paid
                           ? "Paid"
@@ -379,7 +375,7 @@ export function LockedPaymentBanner({ whatsappNumber }: { whatsappNumber: string
   );
 }
 
-export function LaunchCard({ launchAt }: { launchAt: string | null }) {
+function useLaunchCountdown(launchAt: string | null) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -389,13 +385,134 @@ export function LaunchCard({ launchAt }: { launchAt: string | null }) {
   }, [launchAt]);
 
   const date = launchAt ? new Date(launchAt) : null;
-  const valid = date && !isNaN(date.getTime());
+  const valid = !!(date && !isNaN(date.getTime()));
   const diff = valid ? date!.getTime() - nowMs : 0;
   const days = Math.max(0, Math.floor(diff / 86400000));
   const hours = Math.max(0, Math.floor((diff % 86400000) / 3600000));
   const mins = Math.max(0, Math.floor((diff % 3600000) / 60000));
   const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
   const launched = valid && diff <= 0;
+
+  return { date, valid, days, hours, mins, secs, launched };
+}
+
+export function TopBarLaunchCountdown({
+  launchAt,
+  variant = "desktop",
+}: {
+  launchAt: string | null;
+  variant?: "desktop" | "mobile";
+}) {
+  const { date, valid, days, hours, mins, secs, launched } = useLaunchCountdown(launchAt);
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  const shortDate = valid
+    ? date!.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    : "";
+  const shortTime = valid
+    ? date!.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
+    : "";
+  const fullTooltip = valid
+    ? `Target Website Launch · ${date!.toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })}, ${shortTime}`
+    : "Target Website Launch · Coming Soon";
+
+  if (variant === "mobile") {
+    return (
+      <div className="md:hidden border-t border-orange-100/80 bg-orange-50/45 px-3.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-1.5 min-w-0 text-slate-600">
+          {valid && !launched ? (
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
+          ) : (
+            <Rocket
+              className={`h-3 w-3 shrink-0 ${launched ? "text-emerald-600" : "text-blue-600"}`}
+            />
+          )}
+          <span className="font-medium text-slate-700 truncate">Target Launch</span>
+          {valid && !launched && (
+            <span suppressHydrationWarning className="text-slate-400 truncate tabular-nums">
+              · {shortDate}, {shortTime}
+            </span>
+          )}
+        </div>
+        {!valid ? (
+          <span className="font-semibold text-slate-700 shrink-0">Coming Soon</span>
+        ) : launched ? (
+          <span className="font-semibold text-emerald-700 shrink-0">Live &amp; Launched</span>
+        ) : (
+          <span suppressHydrationWarning className="font-bold text-slate-900 tabular-nums shrink-0">
+            {pad(days)}d {pad(hours)}h {pad(mins)}m {pad(secs)}s
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      title={fullTooltip}
+      suppressHydrationWarning
+      className={`hidden md:inline-flex items-center gap-2 rounded-xl border px-2.5 py-1 text-xs shrink-0 ${
+        launched
+          ? "border-emerald-200 bg-emerald-50/70 text-emerald-800"
+          : valid
+            ? "border-orange-200/80 bg-orange-50/60 text-slate-800"
+            : "border-slate-200 bg-slate-50 text-slate-600"
+      }`}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {valid && !launched ? (
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
+        ) : (
+          <Rocket
+            className={`h-3.5 w-3.5 shrink-0 ${launched ? "text-emerald-600" : "text-[#1565d8]"}`}
+          />
+        )}
+        <span className="font-medium text-slate-600 hidden xl:inline">Target Website Launch</span>
+        <span className="font-medium text-slate-600 xl:hidden">Launch</span>
+      </span>
+
+      {!valid ? (
+        <span className="font-semibold text-slate-800">Coming Soon</span>
+      ) : launched ? (
+        <span className="font-semibold text-emerald-700">Live &amp; Launched</span>
+      ) : (
+        <>
+          <span
+            suppressHydrationWarning
+            className="hidden 2xl:inline text-[11px] text-slate-500 tabular-nums"
+          >
+            {shortDate}, {shortTime}
+          </span>
+          <span
+            suppressHydrationWarning
+            className="inline-flex items-center gap-1 font-bold text-slate-900 tabular-nums"
+          >
+            <span className="rounded bg-white/90 border border-orange-200/70 px-1.5 py-0.5 leading-none">
+              {pad(days)}d
+            </span>
+            <span className="rounded bg-white/90 border border-orange-200/70 px-1.5 py-0.5 leading-none">
+              {pad(hours)}h
+            </span>
+            <span className="rounded bg-white/90 border border-orange-200/70 px-1.5 py-0.5 leading-none">
+              {pad(mins)}m
+            </span>
+            <span className="rounded bg-white/90 border border-orange-200/70 px-1.5 py-0.5 leading-none">
+              {pad(secs)}s
+            </span>
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function LaunchCard({ launchAt }: { launchAt: string | null }) {
+  const { date, valid, days, hours, mins, secs, launched } = useLaunchCountdown(launchAt);
 
   return (
     <section className="group rounded-2xl border border-orange-100 bg-white p-5 shadow-xs">
