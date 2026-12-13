@@ -1,4 +1,3 @@
-import { deriveClientReferralCode } from "@/lib/referral-meta";
 import { normalizeJourneyStages, type JourneyStage } from "@/lib/journey-meta";
 
 export type ClientReferralSnapshot = {
@@ -180,15 +179,15 @@ export function extractPortalData(row: Record<string, unknown>): {
     (typeof meta.portal_uid === "string" && meta.portal_uid.trim()) ||
     (typeof row.id === "string" ? row.id : "");
 
-  const inviteCode =
+  const unifiedCode =
     (typeof row.invite_code === "string" && row.invite_code.trim().toUpperCase()) ||
     (typeof meta.invite_code === "string" && meta.invite_code.trim().toUpperCase()) ||
-    deriveInviteCode(row);
-
-  const referralCode =
     (typeof row.referral_code === "string" && row.referral_code.trim().toUpperCase()) ||
     (typeof meta.referral_code === "string" && meta.referral_code.trim().toUpperCase()) ||
-    deriveClientReferralCode(row);
+    deriveInviteCode(row);
+
+  const inviteCode = unifiedCode;
+  const referralCode = unifiedCode;
 
   const referralCreatedAt =
     (typeof row.referral_created_at === "string" && row.referral_created_at) ||

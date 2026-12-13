@@ -8,6 +8,7 @@ export type SiteSettings = {
   headline: string;
   subheadline: string;
   logoUrl: string;
+  visionImageUrl: string;
   screenshotProtectionEnabled: boolean;
   updatedAt: string | null;
 };
@@ -18,6 +19,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   subheadline:
     "A fresh new digital experience for Dev Creative Works is launching soon. Reach out via WhatsApp or submit a quick enquiry below.",
   logoUrl: "",
+  visionImageUrl: "",
   screenshotProtectionEnabled: true,
   updatedAt: null,
 };
@@ -50,6 +52,7 @@ function parseSettingsRow(row: Record<string, unknown> | null | undefined): Site
           ? parsed.subheadline.trim()
           : DEFAULT_SITE_SETTINGS.subheadline,
       logoUrl: typeof parsed.logoUrl === "string" ? parsed.logoUrl.trim() : "",
+      visionImageUrl: typeof parsed.visionImageUrl === "string" ? parsed.visionImageUrl.trim() : "",
       screenshotProtectionEnabled:
         typeof parsed.screenshotProtectionEnabled === "boolean"
           ? parsed.screenshotProtectionEnabled
@@ -100,6 +103,7 @@ export const adminSaveSiteSettings = createServerFn({ method: "POST" })
       headline?: string;
       subheadline?: string;
       logoUrl?: string;
+      visionImageUrl?: string;
       screenshotProtectionEnabled?: boolean;
     }) => d,
   )
@@ -112,6 +116,7 @@ export const adminSaveSiteSettings = createServerFn({ method: "POST" })
       data.headline === undefined ||
       data.subheadline === undefined ||
       data.logoUrl === undefined ||
+      data.visionImageUrl === undefined ||
       data.screenshotProtectionEnabled === undefined
     ) {
       const { data: rows } = await supabase.rpc("admin_list", {
@@ -135,6 +140,8 @@ export const adminSaveSiteSettings = createServerFn({ method: "POST" })
           ? data.subheadline.trim() || DEFAULT_SITE_SETTINGS.subheadline
           : existing.subheadline,
       logoUrl: data.logoUrl !== undefined ? data.logoUrl.trim() : existing.logoUrl,
+      visionImageUrl:
+        data.visionImageUrl !== undefined ? data.visionImageUrl.trim() : existing.visionImageUrl,
       screenshotProtectionEnabled:
         data.screenshotProtectionEnabled !== undefined
           ? Boolean(data.screenshotProtectionEnabled)

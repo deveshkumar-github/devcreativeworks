@@ -7,7 +7,6 @@ import {
   adminListAllClientLogos,
   adminListAllPayments,
   adminListAllProjects,
-  adminListAllServices,
   adminListAllTestimonials,
   adminListContacts,
   adminListReferrals,
@@ -18,6 +17,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   type SiteSettings,
 } from "@/lib/site-settings.functions";
+import { adminListClients } from "@/lib/clients.functions";
 import { useAdminAuth, clearAdminPassword } from "@/lib/use-admin";
 import {
   Briefcase,
@@ -35,18 +35,16 @@ import {
   Menu,
   Search,
   Star,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
 import { useSiteLogo } from "@/lib/use-site-logo";
 import { type AdminTab } from "@/components/admin/AdminUI";
-import {
-  ClientLogosTab,
-  ProjectsTab,
-  ServicesTab,
-  TestimonialsTab,
-} from "@/components/admin/ContentSections";
+import { ClientsTab } from "@/components/admin/ClientsSection";
+import { ClientLogosTab, ProjectsTab, TestimonialsTab } from "@/components/admin/ContentSections";
 import { PaymentsTab } from "@/components/admin/PaymentsSection";
+import { StackingSectionsAdmin } from "@/components/admin/StackingSectionsAdmin";
 import { ContactsTab, OverviewTab, ReferralsTab } from "@/components/admin/OperationsSections";
 
 export const Route = createFileRoute("/admin/")({
@@ -57,7 +55,7 @@ type NavItem = {
   id: AdminTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  group: "workspace" | "content" | "operations";
+  group: "workspace" | "homepage" | "content" | "operations";
   badge?: number;
 };
 
@@ -134,12 +132,12 @@ function AdminWorkspace({
   onLogout: () => void;
 }) {
   const listProjects = useServerFn(adminListAllProjects);
-  const listServices = useServerFn(adminListAllServices);
   const listTests = useServerFn(adminListAllTestimonials);
   const listLogos = useServerFn(adminListAllClientLogos);
   const listPayments = useServerFn(adminListAllPayments);
   const listContacts = useServerFn(adminListContacts);
   const listReferrals = useServerFn(adminListReferrals);
+  const listClients = useServerFn(adminListClients);
   const getSite = useServerFn(adminGetSiteSettings);
   const saveSite = useServerFn(adminSaveSiteSettings);
   const qc = useQueryClient();
@@ -181,10 +179,6 @@ function AdminWorkspace({
     queryKey: ["admin-projects"],
     queryFn: () => listProjects({ data: { password } }),
   });
-  const { data: services } = useQuery({
-    queryKey: ["admin-services"],
-    queryFn: () => listServices({ data: { password } }),
-  });
   const { data: testimonials } = useQuery({
     queryKey: ["admin-test"],
     queryFn: () => listTests({ data: { password } }),
@@ -205,11 +199,21 @@ function AdminWorkspace({
     queryKey: ["admin-referrals"],
     queryFn: () => listReferrals({ data: { password } }),
   });
+  const { data: clients } = useQuery({
+    queryKey: ["admin-clients"],
+    queryFn: () => listClients({ data: { password } }),
+  });
 
   const newLeadsCount = (contacts ?? []).filter((c) => c.status === "new").length;
 
   const navItems: NavItem[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard, group: "workspace" },
+    {
+      id: "homepage-stacking",
+      label: "Stacking Feature Sections",
+      icon: Layers,
+      group: "homepage",
+    },
     {
       id: "projects",
       label: "Projects",
@@ -217,7 +221,6 @@ function AdminWorkspace({
       group: "content",
       badge: projects?.length,
     },
-    { id: "services", label: "Services", icon: Layers, group: "content", badge: services?.length },
     {
       id: "testimonials",
       label: "Testimonials",
@@ -227,8 +230,15 @@ function AdminWorkspace({
     },
     { id: "logos", label: "Client Logos", icon: Building2, group: "content", badge: logos?.length },
     {
+      id: "clients",
+      label: "Clients",
+      icon: Users,
+      group: "operations",
+      badge: clients?.length,
+    },
+    {
       id: "payments",
-      label: "Payments",
+      label: "Client Portals",
       icon: Wallet,
       group: "operations",
       badge: payments?.length,
@@ -253,15 +263,16 @@ function AdminWorkspace({
 
   const groups: Array<{ key: NavItem["group"]; label: string }> = [
     { key: "workspace", label: "Workspace" },
+    { key: "homepage", label: "Homepage" },
     { key: "content", label: "Website Content" },
     { key: "operations", label: "Client Operations" },
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white border-r border-slate-200/80">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-slate-100 shrink-0">
+    <div className="flex h-full flex-col bg-[linear-gradient(180deg,#022c22_0%,#005E46_58%,#03563E_100%)] text-white border-r border-white/10">
+      <div className="h-14 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <Link to="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-lg border border-slate-200/80 bg-slate-50 p-1 flex items-center justify-center shrink-0">
+          <div className="h-8 w-8 rounded-lg border border-white/15 bg-white/95 p-1 flex items-center justify-center shrink-0 shadow-xs">
             <img
               src={siteLogoUrl}
               className="h-full w-full object-contain"
@@ -269,16 +280,16 @@ function AdminWorkspace({
             />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 truncate leading-tight">
+            <div className="text-sm font-semibold text-white truncate leading-tight">
               Dev Creative
             </div>
-            <div className="text-[11px] text-slate-400 leading-tight">Admin Console</div>
+            <div className="text-[11px] text-[#8ADFF0] leading-tight">Admin Console</div>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center"
+          className="lg:hidden h-8 w-8 rounded-lg text-white/70 hover:bg-white/10 flex items-center justify-center"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
@@ -292,13 +303,13 @@ function AdminWorkspace({
             setCmdQuery("");
             setCmdOpen(true);
           }}
-          className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+          className="flex w-full items-center justify-between rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/15 hover:text-white"
         >
           <span className="inline-flex items-center gap-2">
-            <Search className="h-3.5 w-3.5 text-slate-400" />
+            <Search className="h-3.5 w-3.5 text-[#8ADFF0]" />
             Quick jump...
           </span>
-          <kbd className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+          <kbd className="inline-flex items-center gap-0.5 rounded border border-white/15 bg-black/20 px-1.5 py-0.5 text-[10px] font-medium text-white/75">
             <Command className="h-2.5 w-2.5" />K
           </kbd>
         </button>
@@ -309,7 +320,9 @@ function AdminWorkspace({
           const items = navItems.filter((n) => n.group === g.key);
           return (
             <div key={g.key}>
-              <div className="px-2.5 mb-1.5 text-[11px] font-medium text-slate-400">{g.label}</div>
+              <div className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8ADFF0]/75">
+                {g.label}
+              </div>
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -322,13 +335,13 @@ function AdminWorkspace({
                       onClick={() => setTab(item.id)}
                       className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
                         active
-                          ? "bg-slate-900 text-white shadow-2xs"
-                          : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                          ? "bg-[#CBD810] text-[#071B36] font-semibold shadow-sm"
+                          : "text-white/80 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       <span className="inline-flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`}
+                          className={`h-4 w-4 shrink-0 ${active ? "text-[#071B36]" : "text-[#8ADFF0]/80"}`}
                         />
                         <span className="truncate">{item.label}</span>
                       </span>
@@ -336,10 +349,10 @@ function AdminWorkspace({
                         <span
                           className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
                             active
-                              ? "bg-white/15 text-white"
+                              ? "bg-[#071B36]/15 text-[#071B36]"
                               : isNewLeads
-                                ? "bg-blue-50 text-blue-600"
-                                : "bg-slate-100 text-slate-500"
+                                ? "bg-[#8ADFF0]/25 text-[#8ADFF0]"
+                                : "bg-white/10 text-white/80"
                           }`}
                         >
                           {item.badge}
@@ -354,18 +367,18 @@ function AdminWorkspace({
         })}
       </nav>
 
-      <div className="border-t border-slate-100 p-3 space-y-1 shrink-0">
+      <div className="border-t border-white/10 p-3 space-y-1 shrink-0">
         <Link
           to="/"
-          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 transition"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
         >
           <span>View live website</span>
-          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+          <ExternalLink className="h-3.5 w-3.5 text-[#8ADFF0]/80" />
         </Link>
         <button
           type="button"
           onClick={onLogout}
-          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition"
+          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-white/80 hover:bg-red-500/20 hover:text-red-200 transition"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Sign out</span>
@@ -379,7 +392,7 @@ function AdminWorkspace({
   );
 
   return (
-    <div className="admin-shell min-h-screen bg-slate-50/80 text-slate-900 flex">
+    <div className="admin-shell min-h-screen bg-[linear-gradient(180deg,#F4FBF9_0%,#EEF8FF_55%,#F8FAFC_100%)] text-[#071B36] flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -399,7 +412,7 @@ function AdminWorkspace({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-14 border-b border-[#005E46]/10 bg-white/85 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -461,10 +474,11 @@ function AdminWorkspace({
 
         <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {tab === "overview" && <OverviewTab password={password} onNavigate={setTab} />}
+          {tab === "homepage-stacking" && <StackingSectionsAdmin password={password} />}
           {tab === "projects" && <ProjectsTab password={password} />}
-          {tab === "services" && <ServicesTab password={password} />}
           {tab === "testimonials" && <TestimonialsTab password={password} />}
           {tab === "logos" && <ClientLogosTab password={password} />}
+          {tab === "clients" && <ClientsTab password={password} />}
           {tab === "payments" && <PaymentsTab password={password} />}
           {tab === "referrals" && <ReferralsTab password={password} />}
           {tab === "contacts" && <ContactsTab password={password} />}

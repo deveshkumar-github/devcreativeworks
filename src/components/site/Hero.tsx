@@ -1,144 +1,90 @@
-import heroAsset from "@/assets/hero-workflow.png.asset.json";
-import { ArrowRight, Sparkles, Star, Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { motion } from "motion/react";
-import { AnimatedBg } from "./AnimatedBg";
+import { Hero3DEnvironment } from "./Hero3DEnvironment";
+import { AnimatedIndiaSvg } from "./IndiaMapSvg";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden">
-      <AnimatedBg variant="mesh" />
-      {/* Soft brand orbs */}
-      <div className="pointer-events-none absolute -top-32 -right-24 w-[520px] h-[520px] rounded-full bg-brand/10 blur-3xl" />
-      <div className="pointer-events-none absolute top-1/2 -left-32 w-[460px] h-[460px] rounded-full bg-orange/10 blur-3xl" />
-
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-12 gap-12 items-center">
-        {/* LEFT — copy */}
+    <section className="relative overflow-hidden bg-[linear-gradient(180deg,#8ADFF0_0%,#5EC6C9_18%,#267242_46%,#03563E_74%,#005E46_100%)] text-white">
+      {/* Subtle atmospheric sky-to-landscape lighting */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: "easeOut" }}
-          className="lg:col-span-7"
-        >
-          {/* Live status pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand/15 bg-white/70 backdrop-blur px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brand shadow-sm mb-7">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inset-0 rounded-full bg-orange animate-ping opacity-75" />
-              <span className="relative rounded-full h-2 w-2 bg-orange" />
-            </span>
-            <Sparkles className="w-3.5 h-3.5" />
-            Digital partner · India
-          </div>
-
-          <h1 className="text-[2.6rem] sm:text-5xl lg:text-[4.25rem] font-extrabold leading-[1.02] text-navy tracking-tight">
-            Build the{" "}
-            <span className="relative inline-block">
-              <span className="text-gradient-brand">Future</span>
-              <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" fill="none" preserveAspectRatio="none">
-                <path d="M2 8 Q 50 1 100 6 T 198 5" stroke="#f97316" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-            </span>{" "}
-            of Your Business.
-          </h1>
-
-          <p className="mt-7 text-lg text-slate-soft max-w-xl leading-relaxed">
-            From websites to branding and content, we craft digital experiences that inspire trust and drive measurable growth.
-          </p>
-          <p className="mt-3 font-display text-base text-orange italic">
-            You Progress. The Nation Follows.
-          </p>
-
-          {/* CTAs */}
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <a
-              href="#contact"
-              className="group relative inline-flex items-center gap-2 rounded-2xl bg-navy text-white px-7 py-4 font-semibold shadow-[0_18px_40px_-14px_rgba(21,101,216,0.45)] hover:-translate-y-0.5 transition-all"
-            >
-              Start Your Project
-              <span className="flex items-center justify-center w-7 h-7 rounded-full bg-orange group-hover:rotate-[-45deg] transition-transform">
-                <ArrowRight className="w-3.5 h-3.5" />
-              </span>
-            </a>
-            <a
-              href="#work"
-              className="group inline-flex items-center gap-3 text-navy font-semibold"
-            >
-              <span className="flex items-center justify-center w-11 h-11 rounded-full border border-navy/15 bg-white group-hover:bg-brand group-hover:text-white group-hover:border-brand transition-colors">
-                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-              </span>
-              View Our Work
-            </a>
-          </div>
-
-          {/* Trust row — bento */}
-          <div className="mt-12 grid grid-cols-3 gap-3 max-w-lg">
-            {[
-              { v: "100+", l: "Projects", c: "text-navy" },
-              { v: "5.0★", l: "Rating", c: "text-orange", highlight: true },
-              { v: "24/7", l: "Support", c: "text-navy" },
-            ].map((s, i) => (
-              <motion.div
-                key={s.l}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 + i * 0.08, duration: 0.5 }}
-                className={`rounded-2xl px-4 py-3 text-center bg-white/80 backdrop-blur border ${
-                  s.highlight ? "border-orange/30 ring-4 ring-orange/5" : "border-border"
-                }`}
-              >
-                <div className={`font-display text-2xl font-extrabold ${s.c}`}>{s.v}</div>
-                <div className="text-[10px] font-bold text-slate-soft uppercase tracking-wider mt-0.5">{s.l}</div>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* RIGHT — visual */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.15, ease: "easeOut" }}
-          className="lg:col-span-5 relative"
-        >
-          {/* Floating accent cards */}
-          <motion.div
-            animate={{ y: [0, -12, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute -top-4 -left-2 z-20 hidden sm:flex items-center gap-2 rounded-2xl bg-white shadow-xl border border-border px-3.5 py-2.5"
-          >
-            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-brand/10 text-brand">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-soft font-bold">Launching</div>
-              <div className="text-xs font-bold text-navy">New Project</div>
-            </div>
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, 12, 0] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute -bottom-3 -right-2 z-20 hidden sm:flex items-center gap-2 rounded-2xl bg-white shadow-xl border border-border px-3.5 py-2.5"
-          >
-            <div className="flex">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Star key={i} className="w-3.5 h-3.5 fill-orange text-orange" />
-              ))}
-            </div>
-            <div className="text-xs font-bold text-navy">5.0 · 100+ clients</div>
-          </motion.div>
-
-          <div className="relative rounded-[2rem] overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-brand opacity-10 blur-2xl" />
-            <img
-              src={heroAsset.url}
-              alt="Dev Creative Works digital workflow"
-              className="relative w-full h-auto"
-            />
-          </div>
-
-          {/* Bottom accent bar */}
-          <div className="mt-4 h-1.5 w-full rounded-full bg-gradient-to-r from-brand via-brand to-orange" />
-        </motion.div>
+          animate={{ opacity: [0.55, 0.8, 0.55], scale: [1, 1.05, 1] }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -top-28 left-1/2 -translate-x-1/2 h-[380px] w-[920px] rounded-full bg-[#8ADFF0]/70 blur-[120px]"
+        />
+        <div className="absolute top-[36%] -left-32 h-[380px] w-[420px] rounded-full bg-[#267242]/55 blur-[110px]" />
+        <div className="absolute top-[34%] -right-32 h-[400px] w-[420px] rounded-full bg-[#03563E]/65 blur-[120px]" />
+        {/* Soft lower emerald vignette for crisp white typography contrast */}
+        <div className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#005E46] via-[#03563E]/80 to-transparent" />
       </div>
+
+      {/* Upper + Middle: 3D Floating Environment */}
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 lg:pt-32">
+        <Hero3DEnvironment />
+
+        {/* Lower: Asymmetric Two-Column Hero Content */}
+        <div className="relative z-20 mt-4 sm:mt-6 lg:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+          {/* LEFT SIDE — Main Headline */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
+            className="lg:col-span-7"
+          >
+            <h1 className="font-serif text-[2.85rem] sm:text-6xl md:text-7xl lg:text-[5rem] xl:text-[5.75rem] font-normal leading-[0.98] tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,40,28,0.28)]">
+              Scaling Businesses
+              <br />
+              <span className="italic inline-flex flex-wrap items-center">
+                Across Bharat
+                <AnimatedIndiaSvg />
+                <span className="ml-1.5 sm:ml-2">!</span>
+              </span>
+            </h1>
+            <p className="mt-5 sm:mt-6 text-base sm:text-lg text-white/90 max-w-xl leading-relaxed">
+              We design, develop and build digital experiences that help businesses innovate,
+              connect and grow.
+            </p>
+          </motion.div>
+
+          {/* RIGHT SIDE — Description & CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.14, ease: "easeOut" }}
+            className="lg:col-span-5 lg:pb-1 flex flex-col items-start"
+          >
+            <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-md">
+              Your partner for websites, branding, software, AI-powered solutions and everything
+              digital.
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3.5">
+              <a
+                href="#contact"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-[#CBD810] text-black px-6 py-3.5 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(203,216,16,0.5)] hover:bg-[#d7e515] hover:-translate-y-0.5 transition-all"
+              >
+                Start a Project
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </a>
+
+              <a
+                href="#work"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-white text-black px-6 py-3.5 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(0,0,0,0.22)] hover:bg-white/90 hover:-translate-y-0.5 transition-all"
+              >
+                Explore Our Work
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </a>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+
+      {/* Curved White Transition Section at Bottom of First Viewport */}
+      <div
+        aria-hidden="true"
+        className="relative z-10 mt-14 sm:mt-16 lg:mt-20 h-10 sm:h-14 lg:h-16 bg-white rounded-t-[36px] sm:rounded-t-[56px] lg:rounded-t-[72px] shadow-[0_-24px_60px_-15px_rgba(0,40,28,0.28)]"
+      />
     </section>
   );
 }

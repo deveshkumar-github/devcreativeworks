@@ -11,9 +11,12 @@ import {
 } from "@/lib/admin.functions";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
+  ArrowRight,
   Briefcase,
   Building2,
   ExternalLink,
+  GripVertical,
   Layers,
   Pencil,
   Plus,
@@ -888,6 +891,8 @@ export function ClientLogosTab({ password }: { password: string }) {
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const save = useMutation({
     mutationFn: (row: Record<string, unknown>) =>
@@ -896,8 +901,38 @@ export function ClientLogosTab({ password }: { password: string }) {
       toast.success("Logo saved");
       setEditing(null);
       qc.invalidateQueries({ queryKey: ["admin-logos"] });
+      qc.invalidateQueries({ queryKey: ["client-logos"] });
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reorder = useMutation({
+    mutationFn: async (nextOrder: Record<string, unknown>[]) => {
+      await Promise.all(
+        nextOrder.map((row, idx) =>
+          upsert({
+            data: {
+              password,
+              table: "client_logos",
+              row: {
+                id: row.id,
+                name: row.name,
+                logo_url: row.logo_url,
+                link: row.link ?? null,
+                status: row.status ?? "active",
+                sort_order: idx,
+              },
+            },
+          }),
+        ),
+      );
+    },
+    onSuccess: () => {
+      toast.success("Logo order updated");
+      qc.invalidateQueries({ queryKey: ["admin-logos"] });
+      qc.invalidateQueries({ queryKey: ["client-logos"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to reorder logos"),
   });
 
   const remove = useMutation({
@@ -906,11 +941,15 @@ export function ClientLogosTab({ password }: { password: string }) {
       toast.success("Logo deleted");
       setDeletingId(null);
       qc.invalidateQueries({ queryKey: ["admin-logos"] });
+      qc.invalidateQueries({ queryKey: ["client-logos"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const rows = (data ?? []) as Record<string, unknown>[];
+  const rows = [...((data ?? []) as Record<string, unknown>[])].sort(
+    (a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0),
+  );
+  const isFiltering = search.trim().length > 0;
   const filtered = rows.filter((l) => {
     const q = search.trim().toLowerCase();
     return (
@@ -921,16 +960,29 @@ export function ClientLogosTab({ password }: { password: string }) {
     );
   });
 
+  function moveLogo(fromIdx: number, toIdx: number) {
+    if (isFiltering || reorder.isPending) return;
+    if (toIdx < 0 || toIdx >= rows.length || fromIdx === toIdx) return;
+    const next = [...rows];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    qc.setQueryData(
+      ["admin-logos"],
+      next.map((item, idx) => ({ ...item, sort_order: idx })),
+    );
+    reorder.mutate(next);
+  }
+
   return (
     <div>
       <SectionToolbar
         title="Client Logos"
-        subtitle="Brand logos featured in the homepage scrolling marquee"
+        subtitle="Drag cards or use arrows to reorder logos in the homepage marquee"
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search brands..."
         action={
-          <PrimaryButton onClick={() => setEditing({ status: "active" })}>
+          <PrimaryButton onClick={() => setEditing({ status: "active", sort_order: rows.length })}>
             <Plus className="h-4 w-4" /> New logo
           </PrimaryButton>
         }
@@ -944,57 +996,125 @@ export function ClientLogosTab({ password }: { password: string }) {
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((l) => (
-            <div
-              key={l.id as string}
-              className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col gap-3"
-            >
-              <div className="h-24 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center p-4 overflow-hidden">
-                {l.logo_url ? (
-                  <img
-                    src={l.logo_url as string}
-                    alt={l.name as string}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                ) : (
-                  <Building2 className="h-7 w-7 text-slate-300" />
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-900 truncate">
-                    {l.name as string}
+          {filtered.map((l, idx) => {
+            const isDragging = dragIndex === idx;
+            const isDragTarget = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
+            return (
+              <div
+                key={l.id as string}
+                draggable={!isFiltering && !reorder.isPending}
+                onDragStart={() => setDragIndex(idx)}
+                onDragOver={(e) => {
+                  if (isFiltering) return;
+                  e.preventDefault();
+                  if (dragOverIndex !== idx) setDragOverIndex(idx);
+                }}
+                onDragLeave={() => {
+                  if (dragOverIndex === idx) setDragOverIndex(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragIndex !== null && dragIndex !== idx) {
+                    moveLogo(dragIndex, idx);
+                  }
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                className={`rounded-xl border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col gap-3 transition ${
+                  isDragging
+                    ? "opacity-50 border-[#005E46]"
+                    : isDragTarget
+                      ? "border-[#005E46] ring-2 ring-[#005E46]/20"
+                      : "border-slate-200/80"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                    {!isFiltering && (
+                      <GripVertical
+                        className="h-3.5 w-3.5 text-slate-400 cursor-grab active:cursor-grabbing"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="rounded bg-[#EEF8FF] px-1.5 py-0.5 font-mono text-[#005E46]">
+                      #{idx + 1}
+                    </span>
                   </div>
-                  {l.link ? (
-                    <a
-                      href={l.link as string}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-blue-600 hover:underline truncate block"
-                    >
-                      {l.link as string}
-                    </a>
-                  ) : (
-                    <div className="mt-1">
-                      <StatusBadge status={String(l.status ?? "active")} />
+                  {!isFiltering && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0 || reorder.isPending}
+                        onClick={() => moveLogo(idx, idx - 1)}
+                        title="Move earlier"
+                        className="h-6 w-6 rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-35 flex items-center justify-center transition"
+                      >
+                        <ArrowLeft className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === filtered.length - 1 || reorder.isPending}
+                        onClick={() => moveLogo(idx, idx + 1)}
+                        title="Move later"
+                        className="h-6 w-6 rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-35 flex items-center justify-center transition"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <IconBtn onClick={() => setEditing(l)} title="Edit logo">
-                    <Pencil className="h-3.5 w-3.5" />
-                  </IconBtn>
-                  <IconBtn
-                    onClick={() => setDeletingId(l.id as string)}
-                    title="Delete logo"
-                    variant="danger"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </IconBtn>
+
+                <div className="h-24 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center p-4 overflow-hidden">
+                  {l.logo_url ? (
+                    <img
+                      src={l.logo_url as string}
+                      alt={l.name as string}
+                      className="max-h-full max-w-full object-contain pointer-events-none"
+                    />
+                  ) : (
+                    <Building2 className="h-7 w-7 text-slate-300" />
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 truncate">
+                      {l.name as string}
+                    </div>
+                    {l.link ? (
+                      <a
+                        href={l.link as string}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-blue-600 hover:underline truncate block"
+                      >
+                        {l.link as string}
+                      </a>
+                    ) : (
+                      <div className="mt-1">
+                        <StatusBadge status={String(l.status ?? "active")} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <IconBtn onClick={() => setEditing(l)} title="Edit logo">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </IconBtn>
+                    <IconBtn
+                      onClick={() => setDeletingId(l.id as string)}
+                      title="Delete logo"
+                      variant="danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconBtn>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

@@ -80,7 +80,13 @@ export const getPaymentBySlug = createServerFn({ method: "GET" })
       .eq("status", "active")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!row || row.slug === "__dcw_site_settings__" || row.slug === "__dcw_discount_codes__") {
+    if (
+      !row ||
+      row.slug === "__dcw_site_settings__" ||
+      row.slug === "__dcw_discount_codes__" ||
+      row.slug === "__dcw_stacking_sections__" ||
+      row.slug === "__dcw_clients_directory__"
+    ) {
       return null;
     }
     return attachSessions(row);
@@ -98,7 +104,13 @@ export const getPaymentByUid = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const target = data.uid.trim();
     const match = (rows ?? []).find((r) => {
-      if (r.slug === "__dcw_site_settings__" || r.slug === "__dcw_discount_codes__") return false;
+      if (
+        r.slug === "__dcw_site_settings__" ||
+        r.slug === "__dcw_discount_codes__" ||
+        r.slug === "__dcw_stacking_sections__" ||
+        r.slug === "__dcw_clients_directory__"
+      )
+        return false;
       const { portalUid } = extractPortalData(r as unknown as Record<string, unknown>);
       return portalUid === target || r.id === target || r.slug === target;
     });
@@ -128,12 +140,20 @@ export const clientPortalLogin = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const matched = (rows ?? []).filter((r) => {
-      if (r.slug === "__dcw_site_settings__" || r.slug === "__dcw_discount_codes__") return false;
-      const { clientPhones, inviteCode } = extractPortalData(
+      if (
+        r.slug === "__dcw_site_settings__" ||
+        r.slug === "__dcw_discount_codes__" ||
+        r.slug === "__dcw_stacking_sections__" ||
+        r.slug === "__dcw_clients_directory__"
+      )
+        return false;
+      const { clientPhones, inviteCode, referralCode } = extractPortalData(
         r as unknown as Record<string, unknown>,
       );
       const phoneOk = clientPhones.some((p) => phoneMatches(cleanPhone, p));
-      const inviteOk = inviteCode.trim().toUpperCase() === cleanInvite;
+      const inviteOk =
+        inviteCode.trim().toUpperCase() === cleanInvite ||
+        referralCode.trim().toUpperCase() === cleanInvite;
       return phoneOk && inviteOk;
     });
 

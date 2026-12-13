@@ -5,8 +5,8 @@ import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { Hero } from "@/components/site/Hero";
 import { LogoMarquee } from "@/components/site/LogoMarquee";
+import { StackingFeatureSections } from "@/components/site/StackingFeatureSections";
 import { About } from "@/components/site/About";
-import { Services } from "@/components/site/Services";
 import { Work } from "@/components/site/Work";
 import { Process } from "@/components/site/Process";
 import { WhyUs } from "@/components/site/WhyUs";
@@ -17,9 +17,19 @@ import { BookConsultation } from "@/components/site/BookConsultation";
 import { WhatsAppFab } from "@/components/site/WhatsAppFab";
 import { ComingSoonView } from "@/components/site/ComingSoonView";
 import { DEFAULT_SITE_SETTINGS, getSiteSettings } from "@/lib/site-settings.functions";
+import {
+  DEFAULT_STACKING_SECTIONS,
+  getPublishedStackingSections,
+} from "@/lib/stacking-sections.functions";
 
 export const Route = createFileRoute("/")({
-  loader: () => getSiteSettings(),
+  loader: async () => {
+    const [settings, stackingSections] = await Promise.all([
+      getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
+      getPublishedStackingSections().catch(() => DEFAULT_STACKING_SECTIONS),
+    ]);
+    return { settings, stackingSections };
+  },
   head: () => ({
     meta: [
       { title: "Dev Creative Works — Build the Future of Your Business" },
@@ -39,7 +49,9 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const initialSettings = Route.useLoaderData() ?? DEFAULT_SITE_SETTINGS;
+  const loaderData = Route.useLoaderData();
+  const initialSettings = loaderData?.settings ?? DEFAULT_SITE_SETTINGS;
+  const initialStacking = loaderData?.stackingSections ?? DEFAULT_STACKING_SECTIONS;
   const fetchSettings = useServerFn(getSiteSettings);
   const { data: settings } = useQuery({
     queryKey: ["site-settings"],
@@ -54,13 +66,13 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header overlay />
       <main>
         <Hero />
         <LogoMarquee />
+        <StackingFeatureSections initialSections={initialStacking} />
         <About />
-        <VisionSection />
-        <Services />
+        <VisionSection visionImageUrl={settings?.visionImageUrl} />
         <Work />
         <Process />
         <WhyUs />

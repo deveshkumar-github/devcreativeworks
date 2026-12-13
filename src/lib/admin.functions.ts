@@ -107,7 +107,11 @@ export const adminListAllPayments = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const rows = await list(data.password, "payments", "created_at", false);
     return rows.filter(
-      (r) => r?.slug !== "__dcw_site_settings__" && r?.slug !== "__dcw_discount_codes__",
+      (r) =>
+        r?.slug !== "__dcw_site_settings__" &&
+        r?.slug !== "__dcw_discount_codes__" &&
+        r?.slug !== "__dcw_stacking_sections__" &&
+        r?.slug !== "__dcw_clients_directory__",
     );
   });
 

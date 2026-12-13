@@ -2,17 +2,41 @@ import { motion } from "motion/react";
 import { ArrowRight, Target, Zap, BadgeDollarSign, Lightbulb, Users, Sparkles } from "lucide-react";
 
 const items = [
-  { icon: Target, title: "Impact-Driven Solutions", body: "Every product we build is custom-crafted to create real business impact." },
-  { icon: Zap, title: "Fast & Reliable Delivery", body: "Get high-quality results in days or weeks — not months." },
-  { icon: BadgeDollarSign, title: "Transparent & Fair Pricing", body: "Honest, customized pricing with no hidden fees or surprises." },
-  { icon: Lightbulb, title: "Expert Problem Solvers", body: "We tackle technical and creative challenges with innovative solutions." },
-  { icon: Users, title: "Seamless Collaboration", body: "Clear communication and feedback at every stage of the project." },
-  { icon: Sparkles, title: "Direct Access to Top Talent", body: "Work directly with senior experts — no long-term hiring needed." },
+  {
+    icon: Target,
+    title: "Impact-Driven Solutions",
+    body: "Every product we build is custom-crafted to create real business impact.",
+  },
+  {
+    icon: Zap,
+    title: "Fast & Reliable Delivery",
+    body: "Get high-quality results in days or weeks — not months.",
+  },
+  {
+    icon: BadgeDollarSign,
+    title: "Transparent & Fair Pricing",
+    body: "Honest, customized pricing with no hidden fees or surprises.",
+  },
+  {
+    icon: Lightbulb,
+    title: "Expert Problem Solvers",
+    body: "We tackle technical and creative challenges with innovative solutions.",
+  },
+  {
+    icon: Users,
+    title: "Seamless Collaboration",
+    body: "Clear communication and feedback at every stage of the project.",
+  },
+  {
+    icon: Sparkles,
+    title: "Direct Access to Top Talent",
+    body: "Work directly with senior experts — no long-term hiring needed.",
+  },
 ];
 
 export function WhyUs() {
   return (
-    <section className="relative py-24 bg-[#f5f7fb] overflow-hidden">
+    <section id="solutions" className="relative py-24 bg-[#f5f7fb] overflow-hidden scroll-mt-24">
       {/* Dashed framing lines */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div className="absolute inset-y-0 left-8 sm:left-16 border-l border-dashed border-navy/15" />
@@ -46,7 +70,8 @@ export function WhyUs() {
             Why Choose <span className="text-gradient-brand">Dev Creative Works?</span>
           </h2>
           <p className="mt-4 text-slate-soft">
-            Discover the advantages of partnering with a creative tech team that's built for results and client success.
+            Discover the advantages of partnering with a creative tech team that's built for results
+            and client success.
           </p>
         </motion.div>
 
@@ -76,7 +101,9 @@ export function WhyUs() {
                 />
               </motion.div>
               <h3 className="font-display text-lg font-bold text-navy mb-2">{item.title}</h3>
-              <p className="text-sm text-slate-soft leading-relaxed max-w-xs mx-auto">{item.body}</p>
+              <p className="text-sm text-slate-soft leading-relaxed max-w-xs mx-auto">
+                {item.body}
+              </p>
             </motion.div>
           ))}
         </div>

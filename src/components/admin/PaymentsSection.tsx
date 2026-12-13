@@ -353,7 +353,7 @@ export function PaymentsTab({ password }: { password: string }) {
   return (
     <div>
       <SectionToolbar
-        title="Payments & Client Portals"
+        title="Client Portals"
         subtitle="Manage client portal access, phone allotment, unique UIDs, and payment milestones"
         search={search}
         onSearchChange={setSearch}
@@ -514,11 +514,11 @@ export function PaymentsTab({ password }: { password: string }) {
                             </span>
                           )}
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70">
+                            <span
+                              title="Invite & Referral Code"
+                              className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70"
+                            >
                               <Ticket className="h-3 w-3" /> {inviteCode}
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono font-medium text-blue-700 ring-1 ring-inset ring-blue-200/70">
-                              Ref: {referralCode}
                             </span>
                           </div>
                         </div>
@@ -729,9 +729,8 @@ function PaymentForm({
     extracted.portalUid || generatePortalUid(String(initial.slug || initial.title || "")),
   );
   const [inviteCode, setInviteCode] = useState<string>(
-    extracted.inviteCode || generateInviteCode(),
+    extracted.inviteCode || extracted.referralCode || generateInviteCode(),
   );
-  const [referralCode, setReferralCode] = useState<string>(extracted.referralCode);
   const [clientPhonesText, setClientPhonesText] = useState<string>(
     extracted.clientPhones.join(", "),
   );
@@ -770,16 +769,15 @@ function PaymentForm({
         e.preventDefault();
         const phones = parsePhoneList(clientPhonesText);
         const uidVal = portalUid.trim() || generatePortalUid(f.slug || f.title);
-        const inviteVal = inviteCode.trim().toUpperCase() || generateInviteCode();
-        const refCodeVal = referralCode.trim().toUpperCase() || extracted.referralCode;
+        const unifiedCode = inviteCode.trim().toUpperCase() || generateInviteCode();
         onSubmit({
           ...f,
           upi_id: f.upi_id.trim(),
           upi_name: f.upi_name.trim(),
           portal_uid: uidVal,
-          invite_code: inviteVal,
+          invite_code: unifiedCode,
           client_phone: phones.join(", "),
-          referral_code: refCodeVal,
+          referral_code: unifiedCode,
           launch_at: f.launch_at ? new Date(f.launch_at).toISOString() : null,
           slug: f.slug || slugify(f.title),
           installments: insts,
@@ -788,9 +786,9 @@ function PaymentForm({
           dashboard_pages: pages,
           dashboard_notes: packPortalNotes(notes, {
             portal_uid: uidVal,
-            invite_code: inviteVal,
+            invite_code: unifiedCode,
             client_phones: phones,
-            referral_code: refCodeVal,
+            referral_code: unifiedCode,
             referral_created_at: extracted.referralCreatedAt,
             referral_snapshots: extracted.referralSnapshots,
             journey_stages: extracted.journeyStages,
@@ -814,7 +812,7 @@ function PaymentForm({
             /client-portal/{portalUid}
           </span>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <FieldRow label="Allotted Client Phone(s)" hint="Comma separated">
             <TextInput
               value={clientPhonesText}
@@ -822,18 +820,18 @@ function PaymentForm({
               placeholder="9876543210, 9123456789"
             />
           </FieldRow>
-          <FieldRow label="Invite Code" hint="Auto-generated">
+          <FieldRow label="Invite & Referral Code" hint="Portal login & referrals">
             <div className="flex items-center gap-1.5">
               <TextInput
                 value={inviteCode}
-                onChange={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9-]/g, ""))}
+                onChange={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                 placeholder="ERXY"
                 required
               />
               <button
                 type="button"
                 onClick={() => setInviteCode(generateInviteCode())}
-                title="Generate new invite code"
+                title="Generate new invite & referral code"
                 className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center justify-center"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -858,19 +856,12 @@ function PaymentForm({
               </button>
             </div>
           </FieldRow>
-          <FieldRow label="Client Referral Code">
-            <TextInput
-              value={referralCode}
-              onChange={(v) => setReferralCode(v.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
-              placeholder="DEV2026"
-            />
-          </FieldRow>
         </div>
         <p className="text-[11px] text-slate-500">
           Clients visit <span className="font-mono text-slate-700">/client-portal</span> and enter
-          their allotted phone number + Invite Code (
-          <span className="font-mono font-semibold text-orange-700">{inviteCode}</span>). Unallotted
-          numbers or mismatched invite codes see a No Access message.
+          their allotted phone number + Invite &amp; Referral Code (
+          <span className="font-mono font-semibold text-orange-700">{inviteCode}</span>), and share
+          the same code for referrals.
         </p>
 
         <div className="pt-2 border-t border-blue-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

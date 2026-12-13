@@ -3,10 +3,11 @@ import { Check, Copy, Search, X, AlertTriangle, Loader2 } from "lucide-react";
 
 export type AdminTab =
   | "overview"
+  | "homepage-stacking"
   | "projects"
-  | "services"
   | "testimonials"
   | "logos"
+  | "clients"
   | "payments"
   | "referrals"
   | "contacts";
@@ -51,7 +52,7 @@ export function SectionToolbar({
                 value={search ?? ""}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm text-[#071B36] placeholder:text-slate-400 shadow-2xs transition focus:border-[#005E46] focus:outline-none focus:ring-2 focus:ring-[#005E46]/15"
               />
               {search && (
                 <button
@@ -88,8 +89,8 @@ export function FilterPill({
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
         active
-          ? "bg-slate-900 text-white shadow-2xs"
-          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+          ? "bg-[#005E46] text-white shadow-2xs"
+          : "bg-white text-slate-600 border border-slate-200 hover:bg-[#EEF8FF]/60 hover:text-[#071B36]"
       }`}
     >
       <span>{children}</span>
@@ -419,7 +420,7 @@ export function FieldRow({
 }
 
 const inputBaseClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15";
+  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#071B36] placeholder:text-slate-400 shadow-2xs transition focus:border-[#005E46] focus:outline-none focus:ring-2 focus:ring-[#005E46]/15";
 
 export function TextInput({
   value,
@@ -505,7 +506,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 font-medium text-white shadow-2xs transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50 ${sizes} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#005E46] font-medium text-white shadow-2xs transition hover:bg-[#03563E] active:scale-[0.99] disabled:opacity-50 ${sizes} ${className}`}
     >
       {children}
     </button>

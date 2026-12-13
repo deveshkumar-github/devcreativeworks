@@ -5,7 +5,6 @@ import {
   adminListAllClientLogos,
   adminListAllPayments,
   adminListAllProjects,
-  adminListAllServices,
   adminListContacts,
   adminListReferrals,
   adminUpsert,
@@ -27,7 +26,6 @@ import {
   Globe,
   Image as ImageIcon,
   Inbox,
-  Layers,
   Loader2,
   MessageCircle,
   RotateCcw,
@@ -59,7 +57,6 @@ export function OverviewTab({
   onNavigate: (tab: AdminTab) => void;
 }) {
   const listProjects = useServerFn(adminListAllProjects);
-  const listServices = useServerFn(adminListAllServices);
   const listLogos = useServerFn(adminListAllClientLogos);
   const listPayments = useServerFn(adminListAllPayments);
   const listContacts = useServerFn(adminListContacts);
@@ -77,12 +74,14 @@ export function OverviewTab({
   const [csHeadline, setCsHeadline] = useState(currentSite.headline);
   const [csSubheadline, setCsSubheadline] = useState(currentSite.subheadline);
   const [csLogoUrl, setCsLogoUrl] = useState(currentSite.logoUrl);
+  const [csVisionImageUrl, setCsVisionImageUrl] = useState(currentSite.visionImageUrl);
 
   useEffect(() => {
     if (siteSettings) {
       setCsHeadline(siteSettings.headline);
       setCsSubheadline(siteSettings.subheadline);
       setCsLogoUrl(siteSettings.logoUrl);
+      setCsVisionImageUrl(siteSettings.visionImageUrl);
     }
   }, [siteSettings]);
 
@@ -92,6 +91,7 @@ export function OverviewTab({
       headline?: string;
       subheadline?: string;
       logoUrl?: string;
+      visionImageUrl?: string;
       screenshotProtectionEnabled?: boolean;
       actionLabel?: string;
     }) =>
@@ -102,6 +102,8 @@ export function OverviewTab({
           headline: next.headline ?? csHeadline,
           subheadline: next.subheadline ?? csSubheadline,
           logoUrl: next.logoUrl !== undefined ? next.logoUrl : csLogoUrl,
+          visionImageUrl:
+            next.visionImageUrl !== undefined ? next.visionImageUrl : csVisionImageUrl,
           screenshotProtectionEnabled:
             next.screenshotProtectionEnabled !== undefined
               ? next.screenshotProtectionEnabled
@@ -129,10 +131,6 @@ export function OverviewTab({
   const { data: projects } = useQuery({
     queryKey: ["admin-projects"],
     queryFn: () => listProjects({ data: { password } }),
-  });
-  const { data: services } = useQuery({
-    queryKey: ["admin-services"],
-    queryFn: () => listServices({ data: { password } }),
   });
   const { data: logos } = useQuery({
     queryKey: ["admin-logos"],
@@ -381,6 +379,63 @@ export function OverviewTab({
         </div>
       </div>
 
+      {/* Homepage Vision Section Image */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-slate-900">Homepage Vision Image</div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Displayed on the right side of the &ldquo;Our vision — Every business online.&rdquo;
+              homepage section.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {currentSite.visionImageUrl && (
+              <button
+                type="button"
+                disabled={updateSiteMutation.isPending}
+                onClick={() => {
+                  setCsVisionImageUrl("");
+                  updateSiteMutation.mutate({
+                    comingSoonEnabled: currentSite.comingSoonEnabled,
+                    visionImageUrl: "",
+                    actionLabel: "Reset Vision image to default",
+                  });
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-60"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Default
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={updateSiteMutation.isPending}
+              onClick={() =>
+                updateSiteMutation.mutate({
+                  comingSoonEnabled: currentSite.comingSoonEnabled,
+                  visionImageUrl: csVisionImageUrl,
+                  actionLabel: csVisionImageUrl
+                    ? "Homepage Vision image updated!"
+                    : "Reset Vision image to default",
+                })
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 text-xs font-semibold text-white transition disabled:opacity-60"
+            >
+              {updateSiteMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Save Vision Image
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-sm">
+          <ImageUpload value={csVisionImageUrl} onChange={setCsVisionImageUrl} />
+        </div>
+      </div>
+
       {/* Client Portal Screenshot Protection Switch */}
       <div
         className={`rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -475,7 +530,7 @@ export function OverviewTab({
         <MetricCard
           label="Published Projects"
           value={String(publishedProjects)}
-          hint={`${projectRows.length} total · ${(services ?? []).length} services`}
+          hint={`${projectRows.length} total`}
           icon={Briefcase}
           tone="violet"
           onClick={() => onNavigate("projects")}
@@ -594,13 +649,12 @@ export function OverviewTab({
       {/* Quick Jump */}
       <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <h2 className="text-sm font-semibold text-slate-900 mb-3">Quick Navigation</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {(
             [
               { tab: "projects", label: "Projects", count: projectRows.length, icon: Briefcase },
-              { tab: "services", label: "Services", count: (services ?? []).length, icon: Layers },
               { tab: "logos", label: "Client Logos", count: (logos ?? []).length, icon: Users },
-              { tab: "payments", label: "Payments", count: paymentRows.length, icon: Wallet },
+              { tab: "payments", label: "Client Portals", count: paymentRows.length, icon: Wallet },
               { tab: "referrals", label: "Referrals", count: referralRows.length, icon: Gift },
               { tab: "contacts", label: "Leads", count: contactRows.length, icon: Inbox },
             ] as const
