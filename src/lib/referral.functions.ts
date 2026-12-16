@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-import { extractPortalData, normalizePhone } from "@/lib/portal-meta";
+import {
+  extractPortalData,
+  normalizePhone,
+  packPortalNotes,
+  type ReferralEarningsData,
+} from "@/lib/portal-meta";
 import {
   generateEnquiryId,
   normalizeReferralRow,
@@ -211,51 +216,60 @@ export const verifyReferralOtp = createServerFn({ method: "POST" })
 export type SubmitReferralInput = {
   referralCode: string;
   landingPageUrl: string;
-  businessName: string;
-  businessCategory: string;
   contactPerson: string;
+  businessName?: string;
+  email?: string;
   mobileNumber: string;
-  whatsappNumber: string;
-  email: string;
-  city: string;
-  state: string;
-  interestedServices: string[];
-  requirements: string;
+  whatsappNumber?: string;
+  requirements?: string;
+  businessCategory?: string;
+  city?: string;
+  state?: string;
+  interestedServices?: string[];
   expectedBudget?: string;
-  preferredContactMethod: string;
-  verifiedToken: string;
+  preferredContactMethod?: string;
+  verifiedToken?: string;
 };
 
 export const submitClientReferral = createServerFn({ method: "POST" })
   .inputValidator((d: SubmitReferralInput) => d)
   .handler(async ({ data }) => {
-    // 1. Validate required fields
-    if (
-      !data.businessName.trim() ||
-      !data.businessCategory.trim() ||
-      !data.contactPerson.trim() ||
-      !data.mobileNumber.trim() ||
-      !data.whatsappNumber.trim() ||
-      !data.email.trim() ||
-      !data.city.trim() ||
-      !data.state.trim() ||
-      !data.requirements.trim() ||
-      !data.preferredContactMethod.trim() ||
-      data.interestedServices.length === 0
-    ) {
-      throw new Error("Please complete all required business and requirement fields.");
+    const contactPerson = (data.contactPerson ?? "").trim();
+    const businessName = (data.businessName ?? "").trim();
+    const email = (data.email ?? "").trim();
+    const rawPhone = (data.mobileNumber ?? "").trim();
+    const digits = rawPhone.replace(/\D/g, "");
+    const formattedPhone = rawPhone.startsWith("+")
+      ? rawPhone
+      : digits.length === 10
+        ? `+91 ${digits}`
+        : rawPhone;
+    const whatsapp = (data.whatsappNumber ?? "").trim() || formattedPhone;
+    const requirements = (data.requirements ?? "").trim();
+    const businessCategory = (data.businessCategory ?? "").trim() || "Business Enquiry";
+
+    // 1. Validate required fields (Name & Phone)
+    if (!contactPerson) {
+      throw new Error("Please enter your name.");
+    }
+    if (digits.length < 7) {
+      throw new Error("Please enter a valid phone number.");
+    }
+    if (email) {
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      if (!emailOk) {
+        throw new Error("Please enter a valid email address.");
+      }
     }
 
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim());
-    if (!emailOk) {
-      throw new Error("Please enter a valid email address.");
-    }
-
-    // 2. Verify OTP token server-side
-    const mKey = mobileKey(data.mobileNumber);
-    const verified = verifySignedPayload<{ mobile: string; exp: number }>(data.verifiedToken);
-    if (!verified || verified.exp < Date.now() || verified.mobile !== mKey) {
-      throw new Error("Please verify your mobile number with OTP before submitting.");
+    // 2. Optional OTP verification if provided
+    let otpVerified = false;
+    if (data.verifiedToken) {
+      const mKey = mobileKey(rawPhone);
+      const verified = verifySignedPayload<{ mobile: string; exp: number }>(data.verifiedToken);
+      if (verified && verified.exp >= Date.now() && verified.mobile === mKey) {
+        otpVerified = true;
+      }
     }
 
     // 3. Validate referral code authoritatively on the server
@@ -272,13 +286,13 @@ export const submitClientReferral = createServerFn({ method: "POST" })
       const { data: isDup } = await supabase.rpc(
         "check_referral_duplicate" as never,
         {
-          p_mobile: data.mobileNumber.trim(),
-          p_email: data.email.trim(),
+          p_mobile: formattedPhone,
+          p_email: email,
         } as never,
       );
       if (isDup === true) {
         throw new Error(
-          "An enquiry with this mobile number or email has already been submitted recently.",
+          "An enquiry with this phone number or email has already been submitted recently.",
         );
       }
     } catch (err) {
@@ -293,31 +307,31 @@ export const submitClientReferral = createServerFn({ method: "POST" })
       enquiry_id: enquiryId,
       referrer_client_id: resolved.referrerClientId ?? undefined,
       referrer_client_name: resolved.referrerClientName,
-      business_category: data.businessCategory.trim(),
-      contact_person: data.contactPerson.trim(),
-      mobile_number: data.mobileNumber.trim(),
-      whatsapp_number: data.whatsappNumber.trim(),
-      city: data.city.trim(),
-      state: data.state.trim(),
-      preferred_contact_method: data.preferredContactMethod.trim(),
+      business_category: businessCategory,
+      contact_person: contactPerson,
+      mobile_number: formattedPhone,
+      whatsapp_number: whatsapp,
+      city: (data.city ?? "").trim(),
+      state: (data.state ?? "").trim(),
+      preferred_contact_method: (data.preferredContactMethod ?? "Phone / WhatsApp").trim(),
       referral_link: data.landingPageUrl,
       landing_page_url: data.landingPageUrl,
-      otp_verified: true,
+      otp_verified: otpVerified,
       notes: [],
     });
 
     // Insert using guaranteed base columns in public.referrals so it works before & after SQL migration
     const { error } = await supabase.from("referrals").insert({
       referrer_code: resolved.referralCode,
-      full_name: data.contactPerson.trim(),
-      business_name: data.businessName.trim(),
-      email: data.email.trim(),
-      whatsapp: data.whatsappNumber.trim(),
+      full_name: contactPerson,
+      business_name: businessName || contactPerson,
+      email: email || null,
+      whatsapp,
       website: data.landingPageUrl.slice(0, 250),
-      industry: data.businessCategory.trim(),
-      services: data.interestedServices,
+      industry: businessCategory,
+      services: Array.isArray(data.interestedServices) ? data.interestedServices : [],
       budget: data.expectedBudget?.trim() || null,
-      requirements: data.requirements.trim(),
+      requirements: requirements || "General enquiry via referral link",
       status: "new",
       admin_notes: packedMeta,
     });
@@ -343,6 +357,9 @@ export const getClientPortalReferrals = createServerFn({ method: "GET" })
       clientId: string;
       clientName: string;
       referrals: NormalizedReferral[];
+      earnings: ReferralEarningsData;
+      referralPortalUnlocked: boolean;
+      referralAccessRequested: boolean;
       needsMigration: boolean;
     }> => {
       const { getPublicDb } = await import("@/lib/public-db.server");
@@ -383,6 +400,12 @@ export const getClientPortalReferrals = createServerFn({ method: "GET" })
             referrer_code: s.referral_code,
             full_name: s.contact_person,
             services: s.interested_services,
+            reward_amount: s.reward_amount ?? 0,
+            project_value: s.project_value ?? 0,
+            mobile_number: s.mobile_number ?? "",
+            email: s.email ?? "",
+            requirements: s.requirements ?? "",
+            admin_notes: s.admin_notes,
           }),
         );
         return {
@@ -391,6 +414,9 @@ export const getClientPortalReferrals = createServerFn({ method: "GET" })
           clientId: match.id,
           clientName: match.title,
           referrals: fallbackRows,
+          earnings: meta.referralEarnings,
+          referralPortalUnlocked: meta.referralPortalUnlocked,
+          referralAccessRequested: meta.referralAccessRequested,
           needsMigration: false,
         };
       }
@@ -402,7 +428,61 @@ export const getClientPortalReferrals = createServerFn({ method: "GET" })
         clientId: match.id,
         clientName: match.title,
         referrals: list.map(normalizeReferralRow),
+        earnings: meta.referralEarnings,
+        referralPortalUnlocked: meta.referralPortalUnlocked,
+        referralAccessRequested: meta.referralAccessRequested,
         needsMigration: false,
       };
     },
   );
+
+export const requestReferralPortalAccess = createServerFn({ method: "POST" })
+  .inputValidator((d: { portalUid: string }) => d)
+  .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {
+    const { getPublicDb } = await import("@/lib/public-db.server");
+    const supabase = getPublicDb();
+
+    const { data: payments, error: pe } = await supabase
+      .from("payments")
+      .select("*")
+      .eq("status", "active");
+    if (pe || !payments) {
+      return { ok: false, error: pe?.message ?? "Portal not found" };
+    }
+
+    const match = payments.find((p) => {
+      const m = extractPortalData(p as Record<string, unknown>);
+      return m.portalUid === data.portalUid;
+    });
+    if (!match) {
+      return { ok: false, error: "Portal not found" };
+    }
+
+    const meta = extractPortalData(match as Record<string, unknown>);
+    const updatedNotes = packPortalNotes(meta.visibleNotes, {
+      portal_uid: meta.portalUid,
+      invite_code: meta.inviteCode,
+      client_phones: meta.clientPhones,
+      referral_code: meta.referralCode,
+      referral_created_at: meta.referralCreatedAt,
+      referral_snapshots: meta.referralSnapshots,
+      referral_earnings: meta.referralEarnings,
+      referral_portal_unlocked: meta.referralPortalUnlocked,
+      referral_access_requested: true,
+      referral_access_requested_at: new Date().toISOString(),
+      journey_stages: meta.journeyStages,
+      payment_proofs: meta.paymentProofs,
+      proofs_reset_at: meta.proofsResetAt ?? undefined,
+      welcome_new_mode: meta.welcomeNewMode,
+      upi_qr_url: meta.upiQrUrl || undefined,
+    });
+
+    const { error: ue } = await supabase
+      .from("payments")
+      .update({ dashboard_notes: updatedNotes as never })
+      .eq("id", match.id);
+    if (ue) {
+      return { ok: false, error: ue.message };
+    }
+    return { ok: true };
+  });

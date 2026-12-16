@@ -168,6 +168,12 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
       shortLabel: "Refer",
       icon: Gift,
     },
+    {
+      id: "earnings",
+      label: "Earnings",
+      shortLabel: "Earn",
+      icon: Wallet,
+    },
   ];
 
   const activeTabLabel = tabs.find((t) => t.id === tab)?.label ?? "Command Hub";
@@ -793,6 +799,16 @@ export function ClientPortalView({ payment }: { payment: ClientPortalData }) {
                     portalUid={payment.portal_uid || payment.id}
                     fallbackCode={payment.referral_code}
                     fallbackCreatedAt={payment.referral_created_at}
+                    section="referrals"
+                  />
+                )}
+
+                {tab === "earnings" && (
+                  <PortalReferrals
+                    portalUid={payment.portal_uid || payment.id}
+                    fallbackCode={payment.referral_code}
+                    fallbackCreatedAt={payment.referral_created_at}
+                    section="earnings"
                   />
                 )}
               </motion.div>

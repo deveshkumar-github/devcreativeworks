@@ -199,6 +199,7 @@ export const adminSaveClient = createServerFn({ method: "POST" })
           referral_code: normalized.invite_code,
           referral_created_at: ex.referralCreatedAt,
           referral_snapshots: ex.referralSnapshots,
+          referral_earnings: ex.referralEarnings,
           journey_stages: ex.journeyStages,
           payment_proofs: ex.paymentProofs,
           proofs_reset_at: ex.proofsResetAt ?? undefined,

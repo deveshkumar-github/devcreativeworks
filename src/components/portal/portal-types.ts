@@ -46,7 +46,7 @@ export type MeetSession = {
   client_acknowledged?: boolean;
 };
 
-export type PortalTab = "all" | "overview" | "dashboard" | "sessions" | "referrals";
+export type PortalTab = "all" | "overview" | "dashboard" | "sessions" | "referrals" | "earnings";
 
 export function formatINR(n: number) {
   return new Intl.NumberFormat("en-IN", {

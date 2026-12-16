@@ -10,6 +10,8 @@ export type AdminTab =
   | "clients"
   | "payments"
   | "referrals"
+  | "earnings"
+  | "withdrawals"
   | "contacts";
 
 export function SectionToolbar({

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   adminDelete,
   adminListAllPayments,
+  adminListReferrals,
   adminListSessions,
   adminUpsert,
 } from "@/lib/admin.functions";
@@ -24,6 +25,7 @@ import {
   Receipt,
   RefreshCw,
   Rocket,
+  RotateCcw,
   Sparkles,
   Tag,
   Ticket,
@@ -32,13 +34,8 @@ import {
   Video,
   Wallet,
 } from "lucide-react";
-import {
-  extractPortalData,
-  generateInviteCode,
-  generatePortalUid,
-  packPortalNotes,
-  parsePhoneList,
-} from "@/lib/portal-meta";
+import { extractPortalData, generatePortalUid, packPortalNotes } from "@/lib/portal-meta";
+import { normalizeJourneyStages } from "@/lib/journey-meta";
 import { ImageUpload } from "@/components/admin/ImageUpload";
 import { PaymentProofsManager } from "@/components/admin/PaymentProofsModal";
 import { DiscountCodesManager } from "@/components/admin/DiscountCodesModal";
@@ -251,6 +248,7 @@ export function PaymentsTab({ password }: { password: string }) {
   const [proofsFor, setProofsFor] = useState<Record<string, unknown> | null>(null);
   const [discountsOpen, setDiscountsOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<Record<string, unknown> | null>(null);
 
   const listDiscountCodes = useServerFn(adminListDiscountCodes);
   const { data: discountCodes = [] } = useQuery({
@@ -281,6 +279,119 @@ export function PaymentsTab({ password }: { password: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const listReferralsFn = useServerFn(adminListReferrals);
+
+  const resetPortal = useMutation({
+    mutationFn: async (p: Record<string, unknown>) => {
+      const ex = extractPortalData(p);
+      const nextNotes = packPortalNotes(ex.visibleNotes, {
+        portal_uid: ex.portalUid,
+        invite_code: ex.inviteCode,
+        client_phones: ex.clientPhones,
+        referral_code: ex.referralCode,
+        referral_created_at: ex.referralCreatedAt,
+        referral_snapshots: [],
+        referral_earnings: {
+          redeemable_amount: 0,
+          statements: [],
+          withdrawals: [],
+        },
+        referral_portal_unlocked: ex.referralPortalUnlocked,
+        journey_stages: ex.journeyStages,
+        payment_proofs: ex.paymentProofs,
+        proofs_reset_at: ex.proofsResetAt ?? undefined,
+        welcome_new_mode: ex.welcomeNewMode,
+        upi_qr_url: ex.upiQrUrl || undefined,
+      });
+
+      await upsert({
+        data: {
+          password,
+          table: "payments",
+          row: {
+            id: p.id as string,
+            dashboard_notes: nextNotes,
+          },
+        },
+      });
+
+      try {
+        const allReferrals = await listReferralsFn({ data: { password } });
+        const codeUpper = ex.referralCode.trim().toUpperCase();
+        const matching = ((allReferrals ?? []) as Array<Record<string, unknown>>).filter(
+          (r) =>
+            String(r.referrer_client_id ?? "") === String(p.id) ||
+            (codeUpper &&
+              String(r.referrer_code ?? "")
+                .trim()
+                .toUpperCase() === codeUpper),
+        );
+        await Promise.all(
+          matching
+            .filter((r) => r?.id)
+            .map((r) => del({ data: { password, table: "referrals", id: String(r.id) } })),
+        );
+      } catch {
+        /* ignore referral cleanup errors */
+      }
+    },
+    onSuccess: () => {
+      toast.success("Referral data has been reset");
+      setResetTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin-payments"] });
+      qc.invalidateQueries({ queryKey: ["admin-referrals"] });
+      qc.invalidateQueries({ queryKey: ["admin-withdrawals"] });
+      qc.invalidateQueries({ queryKey: ["portal-wallet"] });
+      qc.invalidateQueries({ queryKey: ["portal-referrals"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to reset referral data"),
+  });
+
+  const toggleReferralPortal = useMutation({
+    mutationFn: async (p: Record<string, unknown>) => {
+      const ex = extractPortalData(p);
+      const nextUnlocked = !ex.referralPortalUnlocked;
+      const nextNotes = packPortalNotes(ex.visibleNotes, {
+        portal_uid: ex.portalUid,
+        invite_code: ex.inviteCode,
+        client_phones: ex.clientPhones,
+        referral_code: ex.referralCode,
+        referral_created_at: ex.referralCreatedAt,
+        referral_snapshots: ex.referralSnapshots,
+        referral_earnings: ex.referralEarnings,
+        referral_portal_unlocked: nextUnlocked,
+        referral_access_requested: nextUnlocked ? false : ex.referralAccessRequested,
+        journey_stages: ex.journeyStages,
+        payment_proofs: ex.paymentProofs,
+        proofs_reset_at: ex.proofsResetAt ?? undefined,
+        welcome_new_mode: ex.welcomeNewMode,
+        upi_qr_url: ex.upiQrUrl || undefined,
+      });
+      await upsert({
+        data: {
+          password,
+          table: "payments",
+          row: {
+            id: p.id as string,
+            dashboard_notes: nextNotes,
+          },
+        },
+      });
+      return nextUnlocked;
+    },
+    onSuccess: (nextUnlocked) => {
+      toast.success(
+        nextUnlocked
+          ? "Referral Portal unlocked for this client"
+          : "Referral Portal locked for this client",
+      );
+      qc.invalidateQueries({ queryKey: ["admin-payments"] });
+      qc.invalidateQueries({ queryKey: ["portal-referrals"] });
+      qc.invalidateQueries({ queryKey: ["portal-wallet"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to update referral portal access"),
+  });
+
   const toggleNewMode = useMutation({
     mutationFn: ({ row, nextEnabled }: { row: Record<string, unknown>; nextEnabled: boolean }) => {
       const ex = extractPortalData(row);
@@ -291,6 +402,7 @@ export function PaymentsTab({ password }: { password: string }) {
         referral_code: ex.referralCode,
         referral_created_at: ex.referralCreatedAt,
         referral_snapshots: ex.referralSnapshots,
+        referral_earnings: ex.referralEarnings,
         journey_stages: ex.journeyStages,
         payment_proofs: ex.paymentProofs,
         proofs_reset_at: ex.proofsResetAt ?? undefined,
@@ -435,7 +547,6 @@ export function PaymentsTab({ password }: { password: string }) {
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="py-3.5 pl-5 pr-3">Client / Portal</th>
-                  <th className="px-3 py-3.5">Access Credentials</th>
                   <th className="px-3 py-3.5">Payment Progress</th>
                   <th className="px-3 py-3.5">Status &amp; Modes</th>
                   <th className="py-3.5 pl-3 pr-5 text-right">Actions</th>
@@ -457,6 +568,7 @@ export function PaymentsTab({ password }: { password: string }) {
                     inviteCode,
                     clientPhones,
                     referralCode,
+                    referralPortalUnlocked,
                     paymentProofs,
                     welcomeNewMode,
                   } = extractPortalData(p);
@@ -498,32 +610,6 @@ export function PaymentsTab({ password }: { password: string }) {
                         </div>
                       </td>
 
-                      {/* Credentials: Phone, Invite Code, Referral Code */}
-                      <td className="px-3 py-3.5">
-                        <div className="flex flex-col gap-1.5 min-w-[210px]">
-                          {clientPhones.length > 0 ? (
-                            <span className="inline-flex w-fit items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/70 tabular-nums">
-                              <Phone className="h-3 w-3 shrink-0" />
-                              <span className="truncate max-w-[180px]">
-                                {clientPhones.join(", ")}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex w-fit items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                              <Phone className="h-3 w-3 shrink-0" /> No phone allotted
-                            </span>
-                          )}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              title="Invite & Referral Code"
-                              className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/70"
-                            >
-                              <Ticket className="h-3 w-3" /> {inviteCode}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
                       {/* Payment Progress */}
                       <td className="px-3 py-3.5">
                         <div className="min-w-[185px] max-w-[220px] space-y-1.5">
@@ -557,6 +643,34 @@ export function PaymentsTab({ password }: { password: string }) {
                         <div className="flex flex-col items-start gap-1.5 min-w-[140px]">
                           <div className="flex flex-wrap items-center gap-1">
                             <StatusBadge status={String(p.status ?? "active")} />
+                            <button
+                              type="button"
+                              disabled={toggleReferralPortal.isPending}
+                              onClick={() => toggleReferralPortal.mutate(p)}
+                              title={
+                                referralPortalUnlocked
+                                  ? "Click to lock Referral Portal"
+                                  : "Click to unlock Referral Portal"
+                              }
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                                referralPortalUnlocked
+                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 hover:bg-emerald-100"
+                                  : "bg-slate-100 text-slate-600 ring-1 ring-slate-500/15 hover:bg-slate-200"
+                              }`}
+                            >
+                              {referralPortalUnlocked ? (
+                                <Unlock className="h-3 w-3" />
+                              ) : (
+                                <Lock className="h-3 w-3" />
+                              )}
+                              {referralPortalUnlocked ? "Referral: Unlocked" : "Referral: Locked"}
+                            </button>
+                            {extractPortalData(p).referralAccessRequested &&
+                              !referralPortalUnlocked && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200/70">
+                                  Access Requested
+                                </span>
+                              )}
                             {p.payment_locked ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200/70">
                                 <Lock className="h-3 w-3" /> Locked
@@ -627,12 +741,15 @@ export function PaymentsTab({ password }: { password: string }) {
                             <Video className="h-3.5 w-3.5 text-blue-600" />
                             <span>Meets</span>
                           </button>
-                          <IconBtn onClick={() => setEditing(p)} title="Edit payment page">
+                          <IconBtn onClick={() => setEditing(p)} title="Edit client portal">
                             <Pencil className="h-3.5 w-3.5" />
+                          </IconBtn>
+                          <IconBtn onClick={() => setResetTarget(p)} title="Reset referral data">
+                            <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
                           </IconBtn>
                           <IconBtn
                             onClick={() => setDeletingId(p.id as string)}
-                            title="Delete payment page"
+                            title="Delete client portal"
                             variant="danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -709,6 +826,16 @@ export function PaymentsTab({ password }: { password: string }) {
         onCancel={() => setDeletingId(null)}
         onConfirm={() => deletingId && remove.mutate(deletingId)}
       />
+
+      <ConfirmDialog
+        open={!!resetTarget}
+        title="Reset referral data?"
+        description={`This will erase all referral leads, progression stages, referral earnings, payout statements, and withdrawal history for "${String(resetTarget?.title ?? "this portal")}". Payments, milestones, and sessions will not be affected.`}
+        confirmLabel="Reset Referral Data"
+        busy={resetPortal.isPending}
+        onCancel={() => setResetTarget(null)}
+        onConfirm={() => resetTarget && resetPortal.mutate(resetTarget)}
+      />
     </div>
   );
 }
@@ -727,12 +854,6 @@ function PaymentForm({
   const extracted = extractPortalData(initial);
   const [portalUid, setPortalUid] = useState<string>(
     extracted.portalUid || generatePortalUid(String(initial.slug || initial.title || "")),
-  );
-  const [inviteCode, setInviteCode] = useState<string>(
-    extracted.inviteCode || extracted.referralCode || generateInviteCode(),
-  );
-  const [clientPhonesText, setClientPhonesText] = useState<string>(
-    extracted.clientPhones.join(", "),
   );
 
   const [f, setF] = useState({
@@ -767,9 +888,9 @@ function PaymentForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const phones = parsePhoneList(clientPhonesText);
+        const phones = extracted.clientPhones;
         const uidVal = portalUid.trim() || generatePortalUid(f.slug || f.title);
-        const unifiedCode = inviteCode.trim().toUpperCase() || generateInviteCode();
+        const unifiedCode = extracted.inviteCode || extracted.referralCode || "";
         onSubmit({
           ...f,
           upi_id: f.upi_id.trim(),
@@ -791,6 +912,8 @@ function PaymentForm({
             referral_code: unifiedCode,
             referral_created_at: extracted.referralCreatedAt,
             referral_snapshots: extracted.referralSnapshots,
+            referral_earnings: extracted.referralEarnings,
+            referral_portal_unlocked: extracted.referralPortalUnlocked,
             journey_stages: extracted.journeyStages,
             payment_proofs: extracted.paymentProofs,
             proofs_reset_at: extracted.proofsResetAt ?? undefined,
@@ -812,32 +935,7 @@ function PaymentForm({
             /client-portal/{portalUid}
           </span>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3">
-          <FieldRow label="Allotted Client Phone(s)" hint="Comma separated">
-            <TextInput
-              value={clientPhonesText}
-              onChange={setClientPhonesText}
-              placeholder="9876543210, 9123456789"
-            />
-          </FieldRow>
-          <FieldRow label="Invite & Referral Code" hint="Portal login & referrals">
-            <div className="flex items-center gap-1.5">
-              <TextInput
-                value={inviteCode}
-                onChange={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
-                placeholder="ERXY"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setInviteCode(generateInviteCode())}
-                title="Generate new invite & referral code"
-                className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 flex items-center justify-center"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </FieldRow>
+        <div className="grid sm:grid-cols-2 gap-3 items-end">
           <FieldRow label="Unique Portal UID" hint="UUID">
             <div className="flex items-center gap-1.5">
               <TextInput
@@ -857,12 +955,6 @@ function PaymentForm({
             </div>
           </FieldRow>
         </div>
-        <p className="text-[11px] text-slate-500">
-          Clients visit <span className="font-mono text-slate-700">/client-portal</span> and enter
-          their allotted phone number + Invite &amp; Referral Code (
-          <span className="font-mono font-semibold text-orange-700">{inviteCode}</span>), and share
-          the same code for referrals.
-        </p>
 
         <div className="pt-2 border-t border-blue-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -1466,6 +1558,7 @@ function SessionsManager({ paymentId, password }: { paymentId: string; password:
   });
   const [editing, setEditing] = useState<MeetSessionRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<Record<string, unknown> | null>(null);
 
   const save = useMutation({
     mutationFn: (row: Record<string, unknown>) =>

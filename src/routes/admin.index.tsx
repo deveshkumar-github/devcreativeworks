@@ -18,8 +18,10 @@ import {
   type SiteSettings,
 } from "@/lib/site-settings.functions";
 import { adminListClients } from "@/lib/clients.functions";
+import { adminListWithdrawals } from "@/lib/withdrawal.functions";
 import { useAdminAuth, clearAdminPassword } from "@/lib/use-admin";
 import {
+  Banknote,
   Briefcase,
   Building2,
   ChevronRight,
@@ -44,6 +46,8 @@ import { type AdminTab } from "@/components/admin/AdminUI";
 import { ClientsTab } from "@/components/admin/ClientsSection";
 import { ClientLogosTab, ProjectsTab, TestimonialsTab } from "@/components/admin/ContentSections";
 import { PaymentsTab } from "@/components/admin/PaymentsSection";
+import { WithdrawalsTab } from "@/components/admin/WithdrawalsSection";
+import { EarningsTab } from "@/components/admin/EarningsSection";
 import { StackingSectionsAdmin } from "@/components/admin/StackingSectionsAdmin";
 import { ContactsTab, OverviewTab, ReferralsTab } from "@/components/admin/OperationsSections";
 
@@ -138,6 +142,7 @@ function AdminWorkspace({
   const listContacts = useServerFn(adminListContacts);
   const listReferrals = useServerFn(adminListReferrals);
   const listClients = useServerFn(adminListClients);
+  const listWithdrawals = useServerFn(adminListWithdrawals);
   const getSite = useServerFn(adminGetSiteSettings);
   const saveSite = useServerFn(adminSaveSiteSettings);
   const qc = useQueryClient();
@@ -203,6 +208,11 @@ function AdminWorkspace({
     queryKey: ["admin-clients"],
     queryFn: () => listClients({ data: { password } }),
   });
+  const { data: withdrawals } = useQuery({
+    queryKey: ["admin-withdrawals"],
+    queryFn: () => listWithdrawals({ data: { password } }),
+  });
+  const pendingWithdrawalsCount = (withdrawals ?? []).filter((w) => w.status === "PENDING").length;
 
   const newLeadsCount = (contacts ?? []).filter((c) => c.status === "new").length;
 
@@ -249,6 +259,19 @@ function AdminWorkspace({
       icon: Gift,
       group: "operations",
       badge: referrals?.length,
+    },
+    {
+      id: "earnings",
+      label: "Earnings",
+      icon: Banknote,
+      group: "operations",
+    },
+    {
+      id: "withdrawals",
+      label: "Withdrawal Requests",
+      icon: Banknote,
+      group: "operations",
+      badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : withdrawals?.length,
     },
     {
       id: "contacts",
@@ -481,6 +504,8 @@ function AdminWorkspace({
           {tab === "clients" && <ClientsTab password={password} />}
           {tab === "payments" && <PaymentsTab password={password} />}
           {tab === "referrals" && <ReferralsTab password={password} />}
+          {tab === "earnings" && <EarningsTab password={password} />}
+          {tab === "withdrawals" && <WithdrawalsTab password={password} />}
           {tab === "contacts" && <ContactsTab password={password} />}
         </main>
       </div>

@@ -9,6 +9,12 @@ export type ClientReferralSnapshot = {
   interested_services: string[];
   status: string;
   assigned_to: string;
+  project_value?: number;
+  reward_amount?: number;
+  mobile_number?: string;
+  email?: string;
+  requirements?: string;
+  admin_notes?: string;
   created_at: string;
   updated_at: string;
 };
@@ -29,6 +35,60 @@ export type PaymentProof = {
   verified_at?: string | null;
 };
 
+export type ReferralPayoutStatement = {
+  id: string;
+  payout_id: string;
+  earnings: number;
+  tds_deducted: number;
+  net_earnings: number;
+  payout_date: string;
+  status: "Processed" | "Pending" | "Processing";
+  invoice_url?: string;
+};
+
+export type WithdrawalMethod = "UPI" | "BANK_TRANSFER";
+
+export type WithdrawalStatus = "PENDING" | "APPROVED" | "PROCESSING" | "PAID" | "REJECTED";
+
+export type WithdrawalAuditEntry = {
+  action: string;
+  actor: string;
+  timestamp: string;
+  note?: string;
+};
+
+export type WithdrawalRequest = {
+  id: string;
+  request_id: string;
+  user_id: string;
+  user_name: string;
+  mobile_number: string;
+  amount: number;
+  payment_method: WithdrawalMethod;
+  masked_destination: string;
+  encrypted_details: string;
+  status: WithdrawalStatus;
+  utr_number?: string;
+  payment_screenshot_url?: string;
+  rejection_reason?: string;
+  user_notification?: string;
+  reserved: boolean;
+  deducted: boolean;
+  released: boolean;
+  requested_at: string;
+  paid_at?: string;
+  rejected_at?: string;
+  updated_at: string;
+  audit_logs: WithdrawalAuditEntry[];
+};
+
+export type ReferralEarningsData = {
+  redeemable_amount: number;
+  total_earned_override?: number;
+  statements: ReferralPayoutStatement[];
+  withdrawals?: WithdrawalRequest[];
+};
+
 export type PortalMeta = {
   portal_uid?: string;
   invite_code?: string;
@@ -36,6 +96,10 @@ export type PortalMeta = {
   referral_code?: string;
   referral_created_at?: string;
   referral_snapshots?: ClientReferralSnapshot[];
+  referral_earnings?: ReferralEarningsData;
+  referral_portal_unlocked?: boolean;
+  referral_access_requested?: boolean;
+  referral_access_requested_at?: string;
   journey_stages?: JourneyStage[];
   payment_proofs?: PaymentProof[];
   proofs_reset_at?: string;
@@ -138,6 +202,10 @@ export function extractPortalData(row: Record<string, unknown>): {
   referralCode: string;
   referralCreatedAt: string;
   referralSnapshots: ClientReferralSnapshot[];
+  referralEarnings: ReferralEarningsData;
+  referralPortalUnlocked: boolean;
+  referralAccessRequested: boolean;
+  referralAccessRequestedAt: string | null;
   journeyStages: JourneyStage[];
   paymentProofs: PaymentProof[];
   proofsResetAt: string | null;
@@ -208,7 +276,23 @@ export function extractPortalData(row: Record<string, unknown>): {
       ? meta.proofs_reset_at
       : null;
   const welcomeNewMode = Boolean(row.welcome_new_mode ?? meta.welcome_new_mode);
+  const referralPortalUnlocked = Boolean(meta.referral_portal_unlocked);
+  const referralAccessRequested = Boolean(meta.referral_access_requested);
+  const referralAccessRequestedAt =
+    typeof meta.referral_access_requested_at === "string" &&
+    meta.referral_access_requested_at.trim()
+      ? meta.referral_access_requested_at.trim()
+      : null;
   const upiQrUrl = typeof meta.upi_qr_url === "string" ? meta.upi_qr_url.trim() : "";
+  const rawEarnings = meta.referral_earnings;
+  const referralEarnings: ReferralEarningsData = {
+    redeemable_amount: Number(rawEarnings?.redeemable_amount) || 0,
+    ...(typeof rawEarnings?.total_earned_override === "number"
+      ? { total_earned_override: rawEarnings.total_earned_override }
+      : {}),
+    statements: Array.isArray(rawEarnings?.statements) ? rawEarnings.statements : [],
+    withdrawals: Array.isArray(rawEarnings?.withdrawals) ? rawEarnings.withdrawals : [],
+  };
 
   return {
     portalUid,
@@ -217,6 +301,10 @@ export function extractPortalData(row: Record<string, unknown>): {
     referralCode,
     referralCreatedAt,
     referralSnapshots,
+    referralEarnings,
+    referralPortalUnlocked,
+    referralAccessRequested,
+    referralAccessRequestedAt,
     journeyStages,
     paymentProofs,
     proofsResetAt,
@@ -246,6 +334,12 @@ export function packPortalNotes(
         referral_code: meta.referral_code || undefined,
         referral_created_at: meta.referral_created_at || undefined,
         referral_snapshots: meta.referral_snapshots,
+        referral_earnings: meta.referral_earnings,
+        referral_portal_unlocked: Boolean(meta.referral_portal_unlocked),
+        ...(meta.referral_access_requested ? { referral_access_requested: true } : {}),
+        ...(meta.referral_access_requested_at
+          ? { referral_access_requested_at: meta.referral_access_requested_at }
+          : {}),
         journey_stages: meta.journey_stages,
         payment_proofs: meta.payment_proofs,
         proofs_reset_at: meta.proofs_reset_at || undefined,

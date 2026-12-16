@@ -111,17 +111,17 @@ export function PaymentProofsManager({
       wasReset
         ? []
         : mergedInitial.map((p) => {
-            const patch = edits[p.id];
-            if (!patch) return p;
-            const nextStatus = patch.status ?? p.status;
-            return {
-              ...p,
-              status: nextStatus,
-              admin_note: patch.admin_note ?? p.admin_note,
-              verified_at:
-                nextStatus === "verified" ? p.verified_at || new Date().toISOString() : null,
-            };
-          }),
+          const patch = edits[p.id];
+          if (!patch) return p;
+          const nextStatus = patch.status ?? p.status;
+          return {
+            ...p,
+            status: nextStatus,
+            admin_note: patch.admin_note ?? p.admin_note,
+            verified_at:
+              nextStatus === "verified" ? p.verified_at || new Date().toISOString() : null,
+          };
+        }),
     [mergedInitial, edits, wasReset],
   );
 
@@ -154,6 +154,7 @@ export function PaymentProofsManager({
         referral_code: extracted.referralCode,
         referral_created_at: extracted.referralCreatedAt,
         referral_snapshots: extracted.referralSnapshots,
+        referral_earnings: extracted.referralEarnings,
         journey_stages: extracted.journeyStages,
         payment_proofs: effectiveProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
@@ -193,6 +194,7 @@ export function PaymentProofsManager({
         referral_code: extracted.referralCode,
         referral_created_at: extracted.referralCreatedAt,
         referral_snapshots: extracted.referralSnapshots,
+        referral_earnings: extracted.referralEarnings,
         journey_stages: extracted.journeyStages,
         payment_proofs: [],
         proofs_reset_at: resetAt,
@@ -254,13 +256,12 @@ export function PaymentProofsManager({
             return (
               <div
                 key={proof.id}
-                className={`rounded-xl border p-4 space-y-3 ${
-                  isVerified
-                    ? "border-emerald-200 bg-emerald-50/25"
-                    : isRejected
-                      ? "border-red-200 bg-red-50/25"
-                      : "border-slate-200 bg-white"
-                }`}
+                className={`rounded-xl border p-4 space-y-3 ${isVerified
+                  ? "border-emerald-200 bg-emerald-50/25"
+                  : isRejected
+                    ? "border-red-200 bg-red-50/25"
+                    : "border-slate-200 bg-white"
+                  }`}
               >
                 <div className="flex flex-col sm:flex-row gap-4">
                   <a
@@ -290,13 +291,12 @@ export function PaymentProofsManager({
                         </div>
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          isVerified
-                            ? "bg-emerald-100 text-emerald-700"
-                            : isRejected
-                              ? "bg-red-100 text-red-700"
-                              : "bg-amber-100 text-amber-800"
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${isVerified
+                          ? "bg-emerald-100 text-emerald-700"
+                          : isRejected
+                            ? "bg-red-100 text-red-700"
+                            : "bg-amber-100 text-amber-800"
+                          }`}
                       >
                         {isVerified ? (
                           <>
@@ -349,11 +349,10 @@ export function PaymentProofsManager({
                               },
                             }))
                           }
-                          className={`flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition border ${
-                            isVerified
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          }`}
+                          className={`flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition border ${isVerified
+                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            }`}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" /> Verify &amp; Mark Paid
                         </button>
@@ -369,11 +368,10 @@ export function PaymentProofsManager({
                               },
                             }))
                           }
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition border ${
-                            isRejected
-                              ? "border-red-600 bg-red-600 text-white"
-                              : "border-slate-200 bg-white text-slate-700 hover:bg-red-50 hover:text-red-600"
-                          }`}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition border ${isRejected
+                            ? "border-red-600 bg-red-600 text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-red-50 hover:text-red-600"
+                            }`}
                         >
                           <XCircle className="h-3.5 w-3.5" /> Reject
                         </button>

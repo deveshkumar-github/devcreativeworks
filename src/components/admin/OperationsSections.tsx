@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  adminDelete,
   adminListAllClientLogos,
   adminListAllPayments,
   adminListAllProjects,
@@ -32,6 +33,7 @@ import {
   Save,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Users,
   Wallet,
 } from "lucide-react";
@@ -39,8 +41,10 @@ import { ImageUpload } from "@/components/admin/ImageUpload";
 import logoAsset from "@/assets/dev-logo.png.asset.json";
 import {
   type AdminTab,
+  ConfirmDialog,
   EmptyState,
   FilterPill,
+  IconBtn,
   MetricCard,
   SectionToolbar,
   StatusBadge,
@@ -688,6 +692,7 @@ export function ContactsTab({ password }: { password: string }) {
   const qc = useQueryClient();
   const list = useServerFn(adminListContacts);
   const upsert = useServerFn(adminUpsert);
+  const del = useServerFn(adminDelete);
   const { data } = useQuery({
     queryKey: ["admin-contacts"],
     queryFn: () => list({ data: { password } }),
@@ -695,6 +700,7 @@ export function ContactsTab({ password }: { password: string }) {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const update = useMutation({
     mutationFn: (row: Record<string, unknown>) =>
@@ -703,6 +709,16 @@ export function ContactsTab({ password }: { password: string }) {
       toast.success("Lead status updated");
       qc.invalidateQueries({ queryKey: ["admin-contacts"] });
     },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { password, table: "contacts", id } }),
+    onSuccess: () => {
+      toast.success("Lead deleted");
+      setDeletingId(null);
+      qc.invalidateQueries({ queryKey: ["admin-contacts"] });
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to delete lead"),
   });
 
   const statuses = [
@@ -824,6 +840,13 @@ export function ContactsTab({ password }: { password: string }) {
                         </option>
                       ))}
                     </select>
+                    <IconBtn
+                      onClick={() => setDeletingId(c.id as string)}
+                      title="Delete lead"
+                      variant="danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconBtn>
                   </div>
                 </div>
 
@@ -837,6 +860,15 @@ export function ContactsTab({ password }: { password: string }) {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deletingId}
+        title="Delete lead?"
+        description="This contact inquiry will be permanently removed."
+        busy={remove.isPending}
+        onCancel={() => setDeletingId(null)}
+        onConfirm={() => deletingId && remove.mutate(deletingId)}
+      />
     </div>
   );
 }

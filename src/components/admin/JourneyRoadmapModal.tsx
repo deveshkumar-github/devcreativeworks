@@ -148,6 +148,7 @@ export function JourneyRoadmapManager({
         referral_code: extracted.referralCode,
         referral_created_at: extracted.referralCreatedAt,
         referral_snapshots: extracted.referralSnapshots,
+        referral_earnings: extracted.referralEarnings,
         journey_stages: stages,
         payment_proofs: extracted.paymentProofs,
         proofs_reset_at: extracted.proofsResetAt ?? undefined,
@@ -221,26 +222,24 @@ export function JourneyRoadmapManager({
           return (
             <div
               key={stage.key}
-              className={`rounded-xl border p-4 transition ${
-                stage.locked
-                  ? "border-slate-200 bg-slate-50/60"
-                  : isCompleted
-                    ? "border-emerald-200 bg-emerald-50/30"
-                    : "border-blue-200 bg-white"
-              }`}
+              className={`rounded-xl border p-4 transition ${stage.locked
+                ? "border-slate-200 bg-slate-50/60"
+                : isCompleted
+                  ? "border-emerald-200 bg-emerald-50/30"
+                  : "border-blue-200 bg-white"
+                }`}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold ${
-                      isCompleted
-                        ? "border-emerald-200 bg-emerald-100 text-emerald-700"
-                        : !stage.locked && isInProgress
-                          ? "border-blue-200 bg-blue-100 text-blue-700"
-                          : !stage.locked
-                            ? "border-blue-200 bg-blue-50 text-blue-600"
-                            : "border-slate-200 bg-white text-slate-500"
-                    }`}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold ${isCompleted
+                      ? "border-emerald-200 bg-emerald-100 text-emerald-700"
+                      : !stage.locked && isInProgress
+                        ? "border-blue-200 bg-blue-100 text-blue-700"
+                        : !stage.locked
+                          ? "border-blue-200 bg-blue-50 text-blue-600"
+                          : "border-slate-200 bg-white text-slate-500"
+                      }`}
                   >
                     <Icon className="h-4 w-4" />
                   </div>
@@ -250,11 +249,10 @@ export function JourneyRoadmapManager({
                         Stage {index + 1}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                          stage.locked
-                            ? "bg-slate-200/80 text-slate-700"
-                            : "bg-emerald-100 text-emerald-800"
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${stage.locked
+                          ? "bg-slate-200/80 text-slate-700"
+                          : "bg-emerald-100 text-emerald-800"
+                          }`}
                       >
                         {stage.locked ? (
                           <>
@@ -276,11 +274,10 @@ export function JourneyRoadmapManager({
                   <button
                     type="button"
                     onClick={() => patchStage(stage.key, { locked: !stage.locked })}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium border transition ${
-                      stage.locked
-                        ? "border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    }`}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium border transition ${stage.locked
+                      ? "border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                      }`}
                   >
                     {stage.locked ? (
                       <>

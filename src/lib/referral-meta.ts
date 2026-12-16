@@ -71,6 +71,82 @@ export type ReferralNoteItem = {
   created_at: string;
 };
 
+export type ReferralProgressionStage = {
+  step: number;
+  label: string;
+  completed: boolean;
+  completed_at?: string;
+  reward_label?: string;
+  reward_credited?: boolean;
+};
+
+export function parseRewardAmount(label?: string): number {
+  if (!label) return 0;
+  const cleaned = label.replace(/,/g, "");
+  const match = cleaned.match(/\d+(?:\.\d+)?/);
+  if (!match) return 0;
+  const val = Math.floor(Number(match[0]));
+  return Number.isFinite(val) && val > 0 ? val : 0;
+}
+
+export const DEFAULT_REFERRAL_STAGES: Array<{
+  step: number;
+  label: string;
+  defaultReward?: string;
+}> = [
+  { step: 1, label: "Form Submitted" },
+  { step: 2, label: "Team Contacted" },
+  { step: 3, label: "Requirement & Discovery" },
+  { step: 4, label: "Proposal Sent" },
+  { step: 5, label: "Project Confirmed" },
+  { step: 6, label: "Project Delivered" },
+];
+
+function defaultCompletedCountForStatus(status: string): number {
+  const s = status.toLowerCase();
+  if (s === "converted" || s === "rewarded" || s === "completed" || s === "paid") return 6;
+  if (s === "proposal_sent") return 4;
+  if (s === "qualified" || s === "in_progress") return 3;
+  if (s === "contacted" || s === "follow_up_required" || s === "reviewing") return 2;
+  return 1;
+}
+
+export function normalizeReferralStages(
+  rawStages: unknown,
+  status: string,
+  createdAt: string,
+): ReferralProgressionStage[] {
+  const fallbackCount = defaultCompletedCountForStatus(status);
+  const existing = Array.isArray(rawStages)
+    ? (rawStages as Array<Partial<ReferralProgressionStage>>)
+    : [];
+
+  return DEFAULT_REFERRAL_STAGES.map((def, idx) => {
+    const match = existing.find((s) => Number(s?.step) === def.step) ?? existing[idx];
+    const completed = typeof match?.completed === "boolean" ? match.completed : idx < fallbackCount;
+    const completed_at = completed
+      ? (typeof match?.completed_at === "string" && match.completed_at.trim()) ||
+        createdAt ||
+        new Date().toISOString()
+      : undefined;
+    const reward_label =
+      typeof match?.reward_label === "string" ? match.reward_label : (def.defaultReward ?? "");
+    const label =
+      typeof match?.label === "string" && match.label.trim() ? match.label.trim() : def.label;
+
+    return {
+      step: def.step,
+      label,
+      completed,
+      ...(completed_at ? { completed_at } : {}),
+      reward_label,
+      ...(typeof match?.reward_credited === "boolean"
+        ? { reward_credited: match.reward_credited }
+        : {}),
+    };
+  });
+}
+
 export type ReferralExtendedMeta = {
   enquiry_id?: string;
   referrer_client_id?: string;
@@ -86,6 +162,7 @@ export type ReferralExtendedMeta = {
   landing_page_url?: string;
   assigned_to?: string;
   otp_verified?: boolean;
+  progression_stages?: ReferralProgressionStage[];
   notes?: ReferralNoteItem[];
   plain_note?: string;
 };
@@ -116,6 +193,7 @@ export type NormalizedReferral = {
   project_value: number;
   reward_amount: number;
   otp_verified: boolean;
+  progression_stages: ReferralProgressionStage[];
   notes: ReferralNoteItem[];
   plain_note: string;
   created_at: string;
@@ -243,6 +321,11 @@ export function normalizeReferralRow(raw: Record<string, unknown>): NormalizedRe
     project_value: Number(raw.project_value) || 0,
     reward_amount: Number(raw.reward_amount) || 0,
     otp_verified: Boolean(raw.otp_verified ?? meta.otp_verified ?? false),
+    progression_stages: normalizeReferralStages(
+      meta.progression_stages,
+      normalizeReferralStatus(raw.status as string),
+      String(raw.created_at ?? new Date().toISOString()),
+    ),
     notes: Array.isArray(meta.notes) ? meta.notes : [],
     plain_note: meta.plain_note ?? "",
     created_at: String(raw.created_at ?? new Date().toISOString()),
@@ -274,4 +357,10 @@ export function computeReferralStats(rows: NormalizedReferral[]) {
     pending,
     conversionRate,
   };
+}
+
+export function buildReferralLink(origin: string, code: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const cleanCode = code.trim().toUpperCase();
+  return `${cleanOrigin}/refer/${encodeURIComponent(cleanCode)}?utm_source=referral&utm_medium=direct&utm_campaign=client_referral`;
 }

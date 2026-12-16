@@ -173,7 +173,17 @@ interface Particle {
   isCircle: boolean;
 }
 
-export function RewardsComingSoon({ variant = "page" }: { variant?: "portal" | "page" }) {
+export function RewardsComingSoon({
+  variant = "page",
+  onRequestAccess,
+  accessRequested = false,
+  isRequestingAccess = false,
+}: {
+  variant?: "portal" | "page";
+  onRequestAccess?: () => void;
+  accessRequested?: boolean;
+  isRequestingAccess?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const rafRef = useRef<number | null>(null);
@@ -368,6 +378,25 @@ export function RewardsComingSoon({ variant = "page" }: { variant?: "portal" | "
             We are upgrading our Referral Rewards Portal with bigger milestones, surprise gift
             drops, and exciting new celebration perks. Stay tuned!
           </p>
+
+          {variant === "portal" && onRequestAccess && (
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              {accessRequested ? (
+                <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-700 shadow-2xs">
+                  Access Requested — Our team will unlock your Referral Portal soon.
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRequestAccess}
+                  disabled={isRequestingAccess}
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {isRequestingAccess ? "Requesting Access..." : "Request Access"}
+                </button>
+              )}
+            </div>
+          )}
 
           {variant === "page" && (
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">

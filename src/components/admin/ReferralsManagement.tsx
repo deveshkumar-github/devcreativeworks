@@ -9,15 +9,24 @@ import {
   adminListReferrers,
   adminUpsert,
 } from "@/lib/admin.functions";
-import { extractPortalData, packPortalNotes, type ClientReferralSnapshot } from "@/lib/portal-meta";
+import {
+  extractPortalData,
+  packPortalNotes,
+  type ClientReferralSnapshot,
+  type ReferralEarningsData,
+  type ReferralPayoutStatement,
+} from "@/lib/portal-meta";
 import {
   computeReferralStats,
   normalizeReferralRow,
   packReferralAdminNotes,
+  parseRewardAmount,
   REFERRAL_STATUS_LABEL,
   REFERRAL_STATUSES,
+  unpackReferralAdminNotes,
   type NormalizedReferral,
   type ReferralNoteItem,
+  type ReferralProgressionStage,
 } from "@/lib/referral-meta";
 import { toast } from "sonner";
 import {
@@ -39,6 +48,7 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 import {
   ConfirmDialog,
@@ -74,13 +84,18 @@ export function ReferralsTab({ password }: { password: string }) {
 
   const [selectedRef, setSelectedRef] = useState<NormalizedReferral | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [earningsOpen, setEarningsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
 
-  async function syncPortalSnapshots(nextRows: NormalizedReferral[], targetCode: string) {
+  async function syncPortalSnapshots(
+    nextRows: NormalizedReferral[],
+    targetCode: string,
+    creditDelta = 0,
+  ) {
     const codeUpper = targetCode.trim().toUpperCase();
     if (!codeUpper) return;
     const paymentRow = ((payments ?? []) as Record<string, unknown>[]).find((p) => {
@@ -101,6 +116,30 @@ export function ReferralsTab({ password }: { password: string }) {
         interested_services: r.interested_services,
         status: r.status,
         assigned_to: r.assigned_to,
+        project_value: r.project_value,
+        reward_amount: r.reward_amount,
+        mobile_number: r.mobile_number,
+        email: r.email,
+        requirements: r.requirements,
+        admin_notes: packReferralAdminNotes({
+          enquiry_id: r.enquiry_id,
+          referrer_client_id: r.referrer_client_id ?? undefined,
+          referrer_client_name: r.referrer_client_name,
+          business_category: r.business_category,
+          contact_person: r.contact_person,
+          mobile_number: r.mobile_number,
+          whatsapp_number: r.whatsapp_number,
+          city: r.city,
+          state: r.state,
+          preferred_contact_method: r.preferred_contact_method,
+          referral_link: r.referral_link,
+          landing_page_url: r.landing_page_url,
+          assigned_to: r.assigned_to,
+          otp_verified: r.otp_verified,
+          progression_stages: r.progression_stages,
+          notes: r.notes,
+          plain_note: r.plain_note,
+        }),
         created_at: r.created_at,
         updated_at: r.updated_at,
       }));
@@ -114,10 +153,17 @@ export function ReferralsTab({ password }: { password: string }) {
             id: paymentRow.id,
             dashboard_notes: packPortalNotes(meta.visibleNotes, {
               portal_uid: meta.portalUid,
+              invite_code: meta.inviteCode,
               client_phones: meta.clientPhones,
               referral_code: meta.referralCode,
               referral_created_at: meta.referralCreatedAt,
               referral_snapshots: snapshots,
+              referral_earnings: {
+                ...meta.referralEarnings,
+                redeemable_amount:
+                  (Number(meta.referralEarnings.redeemable_amount) || 0) +
+                  Math.max(0, Number(creditDelta) || 0),
+              },
               journey_stages: meta.journeyStages,
               payment_proofs: meta.paymentProofs,
               proofs_reset_at: meta.proofsResetAt ?? undefined,
@@ -134,26 +180,49 @@ export function ReferralsTab({ password }: { password: string }) {
   }
 
   const save = useMutation({
-    mutationFn: (row: Record<string, unknown>) =>
-      upsert({ data: { password, table: "referrals", row } }),
+    mutationFn: async (row: Record<string, unknown>) => {
+      const { _newlyCreditedReward: _omitCredit, ...dbRow } = row;
+      try {
+        return await upsert({ data: { password, table: "referrals", row: dbRow } });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("assigned_to")) {
+          const { assigned_to: _omit, ...baseRow } = dbRow;
+          return upsert({ data: { password, table: "referrals", row: baseRow } });
+        }
+        throw err;
+      }
+    },
     onSuccess: async (_res, vars) => {
-      toast.success("Referral updated");
+      const creditDelta = Number(vars._newlyCreditedReward) || 0;
+      toast.success(
+        creditDelta > 0
+          ? `Referral updated · +₹${creditDelta.toLocaleString("en-IN")} added to redeemable balance`
+          : "Referral updated",
+      );
       const updatedId = String(vars.id ?? "");
       const target = rows.find((r) => r.id === updatedId);
       setSelectedRef(null);
       await qc.invalidateQueries({ queryKey: ["admin-referrals"] });
+      qc.invalidateQueries({ queryKey: ["portal-referrals"] });
+      qc.invalidateQueries({ queryKey: ["portal-wallet"] });
       if (target) {
+        const unpacked = unpackReferralAdminNotes(vars.admin_notes);
         const nextList = rows.map((r) =>
           r.id === updatedId
             ? {
                 ...r,
                 status: String(vars.status ?? r.status),
                 assigned_to: String(vars.assigned_to ?? r.assigned_to),
+                project_value: Number(vars.project_value ?? r.project_value) || 0,
+                reward_amount: Number(vars.reward_amount ?? r.reward_amount) || 0,
+                progression_stages: unpacked.progression_stages ?? r.progression_stages,
+                notes: unpacked.notes ?? r.notes,
                 updated_at: new Date().toISOString(),
               }
             : r,
         );
-        await syncPortalSnapshots(nextList, target.referral_code);
+        await syncPortalSnapshots(nextList, target.referral_code, creditDelta);
       }
     },
     onError: (e: Error) => toast.error(e.message),
@@ -374,13 +443,23 @@ export function ReferralsTab({ password }: { password: string }) {
         onSearchChange={setSearch}
         searchPlaceholder="Search business, mobile, or code..."
         action={
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-          >
-            <Download className="h-3.5 w-3.5 text-blue-600" /> Export CSV ({filtered.length})
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEarningsOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#005E46] px-3.5 text-xs font-semibold text-white hover:bg-[#03563E] transition shadow-2xs"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Earnings &amp; Payouts
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Download className="h-3.5 w-3.5 text-blue-600" /> Export CSV ({filtered.length})
+            </button>
+          </div>
         }
         filters={
           <>
@@ -685,8 +764,32 @@ export function ReferralsTab({ password }: { password: string }) {
         onCancel={() => setDeletingId(null)}
         onConfirm={() => deletingId && remove.mutate(deletingId)}
       />
+
+      {earningsOpen && (
+        <ClientEarningsModal
+          password={password}
+          payments={(payments ?? []) as Record<string, unknown>[]}
+          onClose={() => setEarningsOpen(false)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["admin-payments"] });
+            qc.invalidateQueries({ queryKey: ["portal-referrals"] });
+            setEarningsOpen(false);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+function deriveStatusFromStages(stages: ReferralProgressionStage[]): string {
+  const maxCompletedStep = stages
+    .filter((s) => s.completed)
+    .reduce((max, s) => Math.max(max, s.step), 0);
+  if (maxCompletedStep >= 5) return "converted";
+  if (maxCompletedStep === 4) return "proposal_sent";
+  if (maxCompletedStep === 3) return "qualified";
+  if (maxCompletedStep === 2) return "contacted";
+  return "new";
 }
 
 function ReferralDetailModal({
@@ -700,12 +803,38 @@ function ReferralDetailModal({
   onClose: () => void;
   onSave: (row: Record<string, unknown>) => void;
 }) {
-  const [status, setStatus] = useState(referral.status);
   const [assignedTo, setAssignedTo] = useState(referral.assigned_to);
   const [projectValue, setProjectValue] = useState(referral.project_value);
   const [rewardAmount, setRewardAmount] = useState(referral.reward_amount);
+  const [stages, setStages] = useState<ReferralProgressionStage[]>(referral.progression_stages);
   const [notes, setNotes] = useState<ReferralNoteItem[]>(referral.notes);
   const [newNote, setNewNote] = useState("");
+  const derivedStatus = deriveStatusFromStages(stages);
+
+  function toLocalInput(iso?: string) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function updateStage(step: number, patch: Partial<ReferralProgressionStage>) {
+    setStages((prev) => prev.map((s) => (s.step === step ? { ...s, ...patch } : s)));
+  }
+
+  function toggleStage(step: number, completed: boolean) {
+    setStages((prev) =>
+      prev.map((s) => {
+        if (s.step !== step) return s;
+        return {
+          ...s,
+          completed,
+          completed_at: completed ? s.completed_at || new Date().toISOString() : undefined,
+        };
+      }),
+    );
+  }
 
   function addNote() {
     if (!newNote.trim()) return;
@@ -720,6 +849,16 @@ function ReferralDetailModal({
   }
 
   function handleSave() {
+    let newlyCreditedReward = 0;
+    const finalizedStages = stages.map((st) => {
+      const amt = parseRewardAmount(st.reward_label);
+      if (st.completed && !st.reward_credited && amt > 0) {
+        newlyCreditedReward += amt;
+        return { ...st, reward_credited: true };
+      }
+      return st;
+    });
+
     const packed = packReferralAdminNotes({
       enquiry_id: referral.enquiry_id,
       referrer_client_id: referral.referrer_client_id ?? undefined,
@@ -735,17 +874,19 @@ function ReferralDetailModal({
       landing_page_url: referral.landing_page_url,
       assigned_to: assignedTo.trim(),
       otp_verified: referral.otp_verified,
+      progression_stages: finalizedStages,
       notes,
       plain_note: referral.plain_note,
     });
 
     onSave({
       id: referral.id,
-      status,
+      status: deriveStatusFromStages(finalizedStages),
       assigned_to: assignedTo.trim(),
       project_value: Number(projectValue) || 0,
       reward_amount: Number(rewardAmount) || 0,
       admin_notes: packed,
+      _newlyCreditedReward: newlyCreditedReward,
     });
   }
 
@@ -805,22 +946,8 @@ function ReferralDetailModal({
           )}
         </div>
 
-        {/* Status + Team Member + Values */}
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs font-medium text-slate-700">Referral Status</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            >
-              {REFERRAL_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {REFERRAL_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </div>
+        {/* Team Member + Values */}
+        <div className="grid sm:grid-cols-3 gap-4">
           <div>
             <label className="text-xs font-medium text-slate-700">Assign Team Member</label>
             <input
@@ -848,6 +975,71 @@ function ReferralDetailModal({
               onChange={(e) => setRewardAmount(Number(e.target.value) || 0)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums focus:border-blue-500 focus:outline-none"
             />
+          </div>
+        </div>
+
+        {/* Progression Stages & Reward Amounts */}
+        <div className="rounded-xl border border-[#005E46]/15 bg-[#EEF8FF]/40 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-slate-900">
+              Progression Stages &amp; Reward Amounts
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#005E46]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#005E46]">
+              Status: {REFERRAL_STATUS_LABEL[derivedStatus] ?? derivedStatus}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {stages.map((st) => (
+              <div
+                key={st.step}
+                className={`grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-lg border p-2.5 text-xs ${
+                  st.completed ? "border-emerald-200 bg-white" : "border-slate-200/80 bg-white/75"
+                }`}
+              >
+                <label className="sm:col-span-5 flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={st.completed}
+                    onChange={(e) => toggleStage(st.step, e.target.checked)}
+                    className="h-4 w-4 accent-[#005E46] rounded shrink-0"
+                  />
+                  <span
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      st.completed ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {st.step}
+                  </span>
+                  <span className="font-medium text-slate-800 truncate">{st.label}</span>
+                </label>
+
+                <div className="sm:col-span-4">
+                  <input
+                    type="datetime-local"
+                    disabled={!st.completed}
+                    value={toLocalInput(st.completed_at)}
+                    onChange={(e) =>
+                      updateStage(st.step, {
+                        completed_at: e.target.value
+                          ? new Date(e.target.value).toISOString()
+                          : undefined,
+                      })
+                    }
+                    className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 disabled:bg-slate-100 disabled:text-slate-400 focus:border-[#005E46] focus:outline-none"
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <input
+                    type="text"
+                    value={st.reward_label ?? ""}
+                    onChange={(e) => updateStage(st.step, { reward_label: e.target.value })}
+                    placeholder={st.step >= 5 ? "Coming Soon (if blank)" : "Reward (optional)"}
+                    className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-[#005E46] focus:outline-none"
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -914,6 +1106,327 @@ function ReferralDetailModal({
           </button>
         </div>
       </div>
+    </Modal>
+  );
+}
+
+function generatePayoutId(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 10; i += 1) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function ClientEarningsModal({
+  password,
+  payments,
+  onClose,
+  onSaved,
+}: {
+  password: string;
+  payments: Record<string, unknown>[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const upsert = useServerFn(adminUpsert);
+  const [selectedPortalId, setSelectedPortalId] = useState<string>(String(payments[0]?.id ?? ""));
+
+  const selectedRow = payments.find((p) => String(p.id) === selectedPortalId) ?? payments[0];
+  const initialMeta = selectedRow ? extractPortalData(selectedRow) : null;
+
+  const [redeemable, setRedeemable] = useState<number>(
+    initialMeta?.referralEarnings.redeemable_amount ?? 0,
+  );
+  const [totalOverride, setTotalOverride] = useState<string>(
+    typeof initialMeta?.referralEarnings.total_earned_override === "number"
+      ? String(initialMeta.referralEarnings.total_earned_override)
+      : "",
+  );
+  const [statements, setStatements] = useState<ReferralPayoutStatement[]>(
+    initialMeta?.referralEarnings.statements ?? [],
+  );
+
+  function handlePortalSwitch(nextId: string) {
+    setSelectedPortalId(nextId);
+    const row = payments.find((p) => String(p.id) === nextId);
+    if (!row) return;
+    const ex = extractPortalData(row);
+    setRedeemable(ex.referralEarnings.redeemable_amount);
+    setTotalOverride(
+      typeof ex.referralEarnings.total_earned_override === "number"
+        ? String(ex.referralEarnings.total_earned_override)
+        : "",
+    );
+    setStatements(ex.referralEarnings.statements);
+  }
+
+  function addStatement() {
+    const today = new Date().toISOString().slice(0, 10);
+    setStatements((prev) => [
+      {
+        id: Math.random().toString(36).slice(2, 10),
+        payout_id: generatePayoutId(),
+        earnings: 0,
+        tds_deducted: 0,
+        net_earnings: 0,
+        payout_date: today,
+        status: "Processed",
+        invoice_url: "",
+      },
+      ...prev,
+    ]);
+  }
+
+  function updateStatement(id: string, patch: Partial<ReferralPayoutStatement>) {
+    setStatements((prev) =>
+      prev.map((st) => {
+        if (st.id !== id) return st;
+        const next = { ...st, ...patch };
+        if ("earnings" in patch || "tds_deducted" in patch) {
+          next.net_earnings = Math.max(
+            0,
+            (Number(next.earnings) || 0) - (Number(next.tds_deducted) || 0),
+          );
+        }
+        return next;
+      }),
+    );
+  }
+
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      if (!selectedRow) throw new Error("Select a client portal first");
+      const ex = extractPortalData(selectedRow);
+      const earningsData: ReferralEarningsData = {
+        redeemable_amount: Number(redeemable) || 0,
+        ...(totalOverride.trim() !== ""
+          ? { total_earned_override: Number(totalOverride) || 0 }
+          : {}),
+        statements,
+        withdrawals: ex.referralEarnings.withdrawals ?? [],
+      };
+      const nextNotes = packPortalNotes(ex.visibleNotes, {
+        portal_uid: ex.portalUid,
+        invite_code: ex.inviteCode,
+        client_phones: ex.clientPhones,
+        referral_code: ex.referralCode,
+        referral_created_at: ex.referralCreatedAt,
+        referral_snapshots: ex.referralSnapshots,
+        referral_earnings: earningsData,
+        journey_stages: ex.journeyStages,
+        payment_proofs: ex.paymentProofs,
+        proofs_reset_at: ex.proofsResetAt ?? undefined,
+        welcome_new_mode: ex.welcomeNewMode,
+        upi_qr_url: ex.upiQrUrl || undefined,
+      });
+
+      return upsert({
+        data: {
+          password,
+          table: "payments",
+          row: {
+            id: String(selectedRow.id),
+            dashboard_notes: nextNotes,
+          },
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Client referral earnings & statements saved");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message || "Failed to save earnings"),
+  });
+
+  return (
+    <Modal
+      title="Client Referral Earnings & Payouts"
+      subtitle="Manage Total Redeemable Amount, Total Earned, and Payout Statements shown in the Client Portal"
+      size="xl"
+      onClose={onClose}
+    >
+      {payments.length === 0 ? (
+        <p className="py-8 text-center text-sm text-slate-500">
+          No client portals found. Create a client portal first.
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-medium text-slate-700">Client Portal</label>
+              <select
+                value={selectedPortalId}
+                onChange={(e) => handlePortalSwitch(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#005E46] focus:outline-none"
+              >
+                {payments.map((p) => (
+                  <option key={String(p.id)} value={String(p.id)}>
+                    {String(p.title || p.slug || "Untitled")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-slate-700">
+                Total Redeemable Amount (₹)
+              </label>
+              <input
+                type="number"
+                value={redeemable}
+                onChange={(e) => setRedeemable(Number(e.target.value) || 0)}
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums focus:border-[#005E46] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-slate-700">
+                Total Earned Override (₹, optional)
+              </label>
+              <input
+                type="number"
+                value={totalOverride}
+                onChange={(e) => setTotalOverride(e.target.value)}
+                placeholder="Auto-summed from statements"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums focus:border-[#005E46] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-slate-900">Payout Statements</div>
+              <button
+                type="button"
+                onClick={addStatement}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#005E46] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#03563E] transition"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Statement Row
+              </button>
+            </div>
+
+            {statements.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">
+                No payout statements added yet. Click &ldquo;Add Statement Row&rdquo; to add one.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {statements.map((st) => (
+                  <div
+                    key={st.id}
+                    className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center rounded-lg border border-slate-200 bg-white p-2.5 text-xs"
+                  >
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">Payout ID</label>
+                      <input
+                        type="text"
+                        value={st.payout_id}
+                        onChange={(e) =>
+                          updateStatement(st.id, { payout_id: e.target.value.toUpperCase() })
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 font-mono text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">
+                        Earnings (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={st.earnings}
+                        onChange={(e) =>
+                          updateStatement(st.id, { earnings: Number(e.target.value) || 0 })
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 tabular-nums text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">TDS (₹)</label>
+                      <input
+                        type="number"
+                        value={st.tds_deducted}
+                        onChange={(e) =>
+                          updateStatement(st.id, { tds_deducted: Number(e.target.value) || 0 })
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 tabular-nums text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">Net (₹)</label>
+                      <input
+                        type="number"
+                        value={st.net_earnings}
+                        onChange={(e) =>
+                          updateStatement(st.id, { net_earnings: Number(e.target.value) || 0 })
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 tabular-nums text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">
+                        Request Date
+                      </label>
+                      <input
+                        type="date"
+                        value={st.payout_date}
+                        onChange={(e) => updateStatement(st.id, { payout_date: e.target.value })}
+                        className="w-full rounded border border-slate-200 px-1.5 py-1 text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-1">
+                      <label className="block text-[10px] text-slate-400 mb-0.5">Status</label>
+                      <select
+                        value={st.status}
+                        onChange={(e) =>
+                          updateStatement(st.id, {
+                            status: e.target.value as ReferralPayoutStatement["status"],
+                          })
+                        }
+                        className="w-full rounded border border-slate-200 px-1 py-1 text-[11px]"
+                      >
+                        <option value="Processed">Processed</option>
+                        <option value="Processing">Processing</option>
+                        <option value="Pending">Pending</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end pt-3.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatements((prev) => prev.filter((item) => item.id !== st.id))
+                        }
+                        className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                        title="Remove statement row"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => saveMut.mutate()}
+              disabled={saveMut.isPending}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#005E46] px-5 text-xs font-semibold text-white hover:bg-[#03563E] transition disabled:opacity-60"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {saveMut.isPending ? "Saving..." : "Save Earnings"}
+            </button>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }
