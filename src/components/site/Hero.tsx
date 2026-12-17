@@ -20,19 +20,19 @@ export function Hero() {
       </div>
 
       {/* Upper + Middle: 3D Floating Environment */}
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 lg:pt-32">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-24">
         <Hero3DEnvironment />
 
         {/* Lower: Asymmetric Two-Column Hero Content */}
-        <div className="relative z-20 mt-4 sm:mt-6 lg:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+        <div className="relative z-20 mt-2 sm:mt-4 lg:mt-4 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start lg:items-end">
           {/* LEFT SIDE — Main Headline */}
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: "easeOut" }}
+            initial={{ y: 12 }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.55, ease: "easeOut" }}
             className="lg:col-span-7"
           >
-            <h1 className="font-serif text-[2.85rem] sm:text-6xl md:text-7xl lg:text-[5rem] xl:text-[5.75rem] font-normal leading-[0.98] tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,40,28,0.28)]">
+            <h1 className="font-serif text-[2.5rem] sm:text-5xl md:text-6xl lg:text-[4.25rem] xl:text-[4.85rem] font-normal leading-[1.02] tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(0,40,28,0.28)]">
               Scaling Businesses
               <br />
               <span className="italic inline-flex flex-wrap items-center">
@@ -41,7 +41,7 @@ export function Hero() {
                 <span className="ml-1.5 sm:ml-2">!</span>
               </span>
             </h1>
-            <p className="mt-5 sm:mt-6 text-base sm:text-lg text-white/90 max-w-xl leading-relaxed">
+            <p className="mt-4 sm:mt-5 text-sm sm:text-base lg:text-lg text-white/90 max-w-xl leading-relaxed">
               We design, develop and build digital experiences that help businesses innovate,
               connect and grow.
             </p>
@@ -49,9 +49,9 @@ export function Hero() {
 
           {/* RIGHT SIDE — Description & CTAs */}
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.14, ease: "easeOut" }}
+            initial={{ y: 12 }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.55, delay: 0.08, ease: "easeOut" }}
             className="lg:col-span-5 lg:pb-1 flex flex-col items-start"
           >
             <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-md">
@@ -59,10 +59,10 @@ export function Hero() {
               digital.
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3.5">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <a
                 href="#contact"
-                className="group inline-flex items-center gap-2.5 rounded-full bg-[#CBD810] text-black px-6 py-3.5 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(203,216,16,0.5)] hover:bg-[#d7e515] hover:-translate-y-0.5 transition-all"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-[#CBD810] text-black px-6 py-3 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(203,216,16,0.5)] hover:bg-[#d7e515] hover:-translate-y-0.5 transition-all"
               >
                 Start a Project
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -70,7 +70,7 @@ export function Hero() {
 
               <a
                 href="#work"
-                className="group inline-flex items-center gap-2.5 rounded-full bg-white text-black px-6 py-3.5 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(0,0,0,0.22)] hover:bg-white/90 hover:-translate-y-0.5 transition-all"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-white text-black px-6 py-3 text-sm font-semibold shadow-[0_14px_34px_-10px_rgba(0,0,0,0.22)] hover:bg-white/90 hover:-translate-y-0.5 transition-all"
               >
                 Explore Our Work
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -83,7 +83,7 @@ export function Hero() {
       {/* Curved White Transition Section at Bottom of First Viewport */}
       <div
         aria-hidden="true"
-        className="relative z-10 mt-14 sm:mt-16 lg:mt-20 h-10 sm:h-14 lg:h-16 bg-white rounded-t-[36px] sm:rounded-t-[56px] lg:rounded-t-[72px] shadow-[0_-24px_60px_-15px_rgba(0,40,28,0.28)]"
+        className="relative z-10 mt-10 sm:mt-12 lg:mt-14 h-8 sm:h-12 lg:h-14 bg-white rounded-t-[36px] sm:rounded-t-[56px] lg:rounded-t-[72px] shadow-[0_-24px_60px_-15px_rgba(0,40,28,0.28)]"
       />
     </section>
   );

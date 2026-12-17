@@ -1,128 +1,185 @@
 import { motion } from "motion/react";
-import { ArrowRight, Target, Zap, BadgeDollarSign, Lightbulb, Users, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeDollarSign, Lightbulb, Sparkles, Target, Users, Zap } from "lucide-react";
 
-const items = [
+const ITEMS = [
   {
+    num: "01",
     icon: Target,
+    tag: "Custom Crafted",
     title: "Impact-Driven Solutions",
-    body: "Every product we build is custom-crafted to create real business impact.",
+    body: "Every website, brand system, and product we build is tailored to drive measurable business growth — never cookie-cutter templates.",
+    featured: true,
+    tone: "bg-[linear-gradient(135deg,#03563E_0%,#005E46_65%,#267242_100%)] text-white border-transparent",
   },
   {
+    num: "02",
     icon: Zap,
+    tag: "Days, Not Months",
     title: "Fast & Reliable Delivery",
-    body: "Get high-quality results in days or weeks — not months.",
+    body: "Structured sprints and rapid iteration cycles mean you launch in days or weeks instead of waiting half a year.",
+    featured: false,
+    tone: "bg-white text-[#071B36] border-slate-200/80",
   },
   {
+    num: "03",
     icon: BadgeDollarSign,
+    tag: "Zero Hidden Fees",
     title: "Transparent & Fair Pricing",
-    body: "Honest, customized pricing with no hidden fees or surprises.",
+    body: "Clear milestone-based pricing with full visibility in your Client Portal from kickoff to final launch.",
+    featured: false,
+    tone: "bg-[#EEF8FF]/85 text-[#071B36] border-blue-200/60",
   },
   {
+    num: "04",
     icon: Lightbulb,
+    tag: "Tech + Design",
     title: "Expert Problem Solvers",
-    body: "We tackle technical and creative challenges with innovative solutions.",
+    body: "We combine modern engineering, UI/UX craft, and AI automation to solve complex business bottlenecks.",
+    featured: false,
+    tone: "bg-[#F5F0E5]/85 text-[#071B36] border-amber-200/60",
   },
   {
+    num: "05",
     icon: Users,
+    tag: "Live Portal Sync",
     title: "Seamless Collaboration",
-    body: "Clear communication and feedback at every stage of the project.",
+    body: "Track progress, review deliverables, join strategy calls, and approve milestones in one unified workspace.",
+    featured: false,
+    tone: "bg-white text-[#071B36] border-slate-200/80",
   },
   {
+    num: "06",
     icon: Sparkles,
+    tag: "Senior-Led",
     title: "Direct Access to Top Talent",
-    body: "Work directly with senior experts — no long-term hiring needed.",
+    body: "Work directly with experienced designers and engineers — no middlemen, no agency fluff.",
+    featured: false,
+    tone: "bg-white text-[#071B36] border-slate-200/80",
   },
 ];
 
 export function WhyUs() {
   return (
-    <section id="solutions" className="relative py-24 bg-[#f5f7fb] overflow-hidden scroll-mt-24">
-      {/* Dashed framing lines */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="absolute inset-y-0 left-8 sm:left-16 border-l border-dashed border-navy/15" />
-        <div className="absolute inset-y-0 right-8 sm:right-16 border-r border-dashed border-navy/15" />
-        <div className="absolute top-32 inset-x-0 border-t border-dashed border-navy/15" />
-        <div className="absolute bottom-28 inset-x-0 border-t border-dashed border-navy/15" />
-        <div className="absolute top-1/2 inset-x-0 border-t border-dashed border-navy/10" />
-      </div>
-
-      {/* Floating background blobs */}
-      <motion.div
-        animate={{ y: [0, -20, 0], x: [0, 12, 0] }}
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -top-20 -left-20 w-80 h-80 rounded-full bg-brand/10 blur-3xl"
+    <section
+      id="solutions"
+      className="relative mx-3 sm:mx-6 my-8 overflow-hidden rounded-[32px] sm:rounded-[40px] border border-slate-200/80 bg-[#F7F9F8] py-16 sm:py-24 scroll-mt-24"
+    >
+      {/* Subtle atmospheric glows */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#005E46]/8 blur-3xl"
       />
-      <motion.div
-        animate={{ y: [0, 20, 0], x: [0, -16, 0] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -bottom-20 -right-10 w-96 h-96 rounded-full bg-orange/10 blur-3xl"
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#CBD810]/15 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-6 sm:px-12 lg:px-20">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* Top Editorial Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.6 }}
-          className="text-center max-w-2xl mx-auto mb-16"
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55 }}
+          className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 sm:mb-14"
         >
-          <h2 className="font-display text-3xl sm:text-5xl font-bold text-navy">
-            Why Choose <span className="text-gradient-brand">Dev Creative Works?</span>
-          </h2>
-          <p className="mt-4 text-slate-soft">
-            Discover the advantages of partnering with a creative tech team that's built for results
-            and client success.
-          </p>
-        </motion.div>
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#005E46]/15 bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#005E46] shadow-2xs">
+              <span className="h-2 w-2 rounded-full bg-[#CBD810] animate-pulse" />
+              Why Partner With Us
+            </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
-          {items.map((item, i) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.5, delay: i * 0.08 }}
-              whileHover={{ y: -6 }}
-              className="group relative text-center px-4"
-            >
-              <motion.div
-                whileHover={{ rotate: [0, -8, 8, -4, 4, 0], scale: 1.05 }}
-                transition={{ duration: 0.6 }}
-                className="relative mx-auto mb-6 h-20 w-20 flex items-center justify-center"
-              >
-                <span className="absolute inset-0 rounded-3xl bg-brand/10 group-hover:bg-brand/15 transition-colors" />
-                <span className="absolute -inset-2 rounded-3xl border border-dashed border-brand/30 opacity-0 group-hover:opacity-100 transition-opacity" />
-                <item.icon className="relative w-10 h-10 text-brand" strokeWidth={1.8} />
-                <motion.span
-                  className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-orange"
-                  animate={{ scale: [1, 1.4, 1], opacity: [1, 0.6, 1] }}
-                  transition={{ duration: 2, repeat: Infinity, delay: i * 0.3 }}
-                />
-              </motion.div>
-              <h3 className="font-display text-lg font-bold text-navy mb-2">{item.title}</h3>
-              <p className="text-sm text-slate-soft leading-relaxed max-w-xs mx-auto">
-                {item.body}
-              </p>
-            </motion.div>
-          ))}
-        </div>
+            <h2 className="mt-5 text-3xl sm:text-4xl lg:text-[2.9rem] font-bold tracking-tight text-[#071B36] leading-[1.08]">
+              Why Choose{" "}
+              <span className="font-serif italic font-normal text-[#005E46]">
+                Dev Creative Works?
+              </span>
+            </h2>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mt-16 flex justify-center"
-        >
+            <p className="mt-3.5 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              Discover the advantages of partnering with a creative technology studio built for
+              speed, clarity, and lasting business impact.
+            </p>
+          </div>
+
           <a
-            href="#book"
-            className="group inline-flex items-center gap-2 rounded-full bg-navy hover:bg-ink text-white px-7 py-3.5 font-semibold shadow-soft transition-all"
+            href="/#book"
+            className="group inline-flex h-11 items-center gap-2 self-start lg:self-auto rounded-full bg-[#071B36] px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#005E46] active:scale-95"
           >
-            Reserve Your Slot
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            Book a Free Strategy Call
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </a>
         </motion.div>
+
+        {/* Bento Grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {ITEMS.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <motion.div
+                key={item.num}
+                initial={{ opacity: 0, y: 22 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: idx * 0.06 }}
+                whileHover={{ y: -5 }}
+                className={`group relative overflow-hidden rounded-[26px] border p-7 transition-shadow hover:shadow-[0_20px_45px_-20px_rgba(7,27,54,0.16)] ${item.tone}`}
+              >
+                {/* Top row: Icon + Tag + Number */}
+                <div className="flex items-center justify-between gap-3 mb-6">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-105 ${
+                        item.featured
+                          ? "bg-[#CBD810] text-[#071B36]"
+                          : "bg-[#005E46]/10 text-[#005E46] group-hover:bg-[#005E46] group-hover:text-white"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        item.featured
+                          ? "bg-white/15 text-[#CBD810]"
+                          : "bg-slate-900/5 text-slate-600"
+                      }`}
+                    >
+                      {item.tag}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`text-xs font-bold tabular-nums ${
+                      item.featured ? "text-white/50" : "text-slate-400"
+                    }`}
+                  >
+                    {item.num}
+                  </span>
+                </div>
+
+                {/* Title & Body */}
+                <h3
+                  className={`text-xl font-bold tracking-tight ${
+                    item.featured ? "text-white" : "text-[#071B36]"
+                  }`}
+                >
+                  {item.title}
+                </h3>
+
+                <p
+                  className={`mt-2.5 text-sm leading-relaxed ${
+                    item.featured ? "text-white/80" : "text-slate-600"
+                  }`}
+                >
+                  {item.body}
+                </p>
+
+                {/* Bottom subtle accent bar */}
+                <div className="mt-6 h-0.5 w-10 rounded-full bg-[#CBD810] transition-all duration-300 group-hover:w-20" />
+              </motion.div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

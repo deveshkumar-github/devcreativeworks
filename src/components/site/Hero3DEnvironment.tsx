@@ -41,7 +41,7 @@ export function Hero3DEnvironment() {
     <div
       ref={stageRef}
       aria-hidden="true"
-      className="relative mx-auto w-full max-w-6xl h-[290px] sm:h-[360px] lg:h-[430px] select-none pointer-events-none"
+      className="relative mx-auto w-full max-w-6xl h-[220px] sm:h-[270px] lg:h-[310px] select-none pointer-events-none"
       style={{ perspective: "1400px" }}
     >
       {/* Sculpted Atmospheric Sky-to-Landscape Glow */}
