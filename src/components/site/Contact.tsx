@@ -12,6 +12,8 @@ import {
   MessageCircle,
   Sparkles,
 } from "lucide-react";
+import { HowItWorksFlow } from "@/components/site/HowItWorksFlow";
+import { playBookingSuccessSound } from "@/lib/sound";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(100),
@@ -34,33 +36,20 @@ const SERVICES = [
   "AI Automation",
   "E-Commerce",
   "Digital Growth",
+  "Other",
 ];
 
 const TIMELINES = ["Launch ASAP", "2–4 Weeks", "1–2 Months", "Exploring"];
 
-const PROCESS_STEPS = [
-  {
-    step: "01",
-    title: "Share Your Vision",
-    desc: "Pick what you need and tell us about your business goals.",
-  },
-  {
-    step: "02",
-    title: "1-on-1 Discovery Call",
-    desc: "Free 20-minute strategy session to align on scope and ideas.",
-  },
-  {
-    step: "03",
-    title: "Roadmap & Kickoff",
-    desc: "Receive a clear proposal, transparent pricing, and launch timeline.",
-  },
-];
+const CALL_SLOTS = ["Tomorrow · 11:00 AM", "Tomorrow · 4:00 PM", "Fri · 11:30 AM", "Sat · 3:00 PM"];
 
 export function Contact() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [otherService, setOtherService] = useState<string>("");
   const [timeline, setTimeline] = useState<string>("2–4 Weeks");
+  const [selectedSlot, setSelectedSlot] = useState<string>(CALL_SLOTS[0]);
   const [form, setForm] = useState({
     name: "",
     business_name: "",
@@ -78,8 +67,13 @@ export function Contact() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
 
+    const resolvedServices = selectedServices
+      .map((s) => (s === "Other" && otherService.trim() ? `Other: ${otherService.trim()}` : s))
+      .filter(Boolean);
+
     const tagsPrefix = [
-      selectedServices.length > 0 ? `Services: ${selectedServices.join(", ")}` : "",
+      resolvedServices.length > 0 ? `Services: ${resolvedServices.join(", ")}` : "",
+      selectedSlot ? `Preferred Slot: ${selectedSlot}` : "",
       timeline ? `Timeline: ${timeline}` : "",
     ]
       .filter(Boolean)
@@ -108,10 +102,12 @@ export function Contact() {
       return;
     }
 
+    playBookingSuccessSound();
     toast.success("Consultation requested! We'll be in touch shortly.");
     setSubmitted(true);
     setForm({ name: "", business_name: "", email: "", phone: "", project_details: "" });
     setSelectedServices([]);
+    setOtherService("");
   }
 
   return (
@@ -158,32 +154,8 @@ export function Contact() {
               </p>
             </div>
 
-            {/* 3-Step Consultation Process */}
-            <div className="space-y-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
-                How It Works
-              </div>
-              <div className="space-y-2.5">
-                {PROCESS_STEPS.map((item, idx) => (
-                  <motion.div
-                    key={item.step}
-                    initial={{ opacity: 0, x: -14 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true, amount: 0.3 }}
-                    transition={{ duration: 0.4, delay: idx * 0.08 }}
-                    className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#CBD810] text-xs font-bold text-[#071B36] tabular-nums">
-                      {item.step}
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-white">{item.title}</div>
-                      <p className="mt-0.5 text-xs text-white/70 leading-relaxed">{item.desc}</p>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
+            {/* 3-Step Animated Consultation Flow */}
+            <HowItWorksFlow />
 
             {/* Direct Contact Channels */}
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -285,9 +257,9 @@ export function Contact() {
                           Select your focus areas and share a few details below.
                         </p>
                       </div>
-                      <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#EEF8FF] px-3 py-1 text-[11px] font-semibold text-[#005E46]">
-                        <CalendarCheck2 className="h-3.5 w-3.5" />
-                        Free 20-Min Call
+                      <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200/80">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                        <CalendarCheck2 className="h-3.5 w-3.5" />4 Slots Left This Week
                       </span>
                     </div>
 
@@ -315,6 +287,15 @@ export function Contact() {
                           );
                         })}
                       </div>
+                      {selectedServices.includes("Other") && (
+                        <input
+                          type="text"
+                          value={otherService}
+                          onChange={(e) => setOtherService(e.target.value)}
+                          placeholder="Tell us what else you'd like to build..."
+                          className="mt-2.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-[#071B36] placeholder:text-slate-400 focus:outline-none focus:border-[#005E46] focus:bg-white transition-colors"
+                        />
+                      )}
                     </div>
 
                     {/* Form Fields */}
@@ -349,6 +330,51 @@ export function Contact() {
                       />
                     </div>
 
+                    {/* Preferred Call Slot */}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Pick a Consultation Slot
+                        </label>
+                        <span className="text-[11px] font-semibold text-[#005E46]">
+                          4 slots available
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {CALL_SLOTS.map((slot) => {
+                          const active = selectedSlot === slot;
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => setSelectedSlot(slot)}
+                              className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+                                active
+                                  ? "bg-[#005E46] text-white shadow-2xs"
+                                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#005E46]/40 hover:bg-white"
+                              }`}
+                            >
+                              <span className="truncate">{slot}</span>
+                              <span
+                                className={`ml-2 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                  active ? "bg-[#CBD810]" : "bg-emerald-500"
+                                }`}
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {selectedServices.includes("Other") && (
+                        <input
+                          type="text"
+                          value={otherService}
+                          onChange={(e) => setOtherService(e.target.value)}
+                          placeholder="Tell us what else you'd like to build..."
+                          className="mt-2.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-[#071B36] placeholder:text-slate-400 focus:outline-none focus:border-[#005E46] focus:bg-white transition-colors"
+                        />
+                      )}
+                    </div>
+
                     {/* Timeline Selector */}
                     <div>
                       <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -373,6 +399,15 @@ export function Contact() {
                           );
                         })}
                       </div>
+                      {selectedServices.includes("Other") && (
+                        <input
+                          type="text"
+                          value={otherService}
+                          onChange={(e) => setOtherService(e.target.value)}
+                          placeholder="Tell us what else you'd like to build..."
+                          className="mt-2.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-[#071B36] placeholder:text-slate-400 focus:outline-none focus:border-[#005E46] focus:bg-white transition-colors"
+                        />
+                      )}
                     </div>
 
                     {/* Project Details */}

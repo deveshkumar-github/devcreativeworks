@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -169,7 +170,28 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       <AutoDeployRefresh />
-      <Toaster position="top-center" richColors />
+      <Toaster
+        position="top-center"
+        closeButton
+        icons={{
+          success: <CheckCircle2 className="h-5 w-5 text-[#005E46]" />,
+          error: <AlertCircle className="h-5 w-5 text-rose-600" />,
+          info: <Info className="h-5 w-5 text-[#071B36]" />,
+        }}
+        toastOptions={{
+          classNames: {
+            toast:
+              "group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md px-4 py-3.5 text-[#071B36] shadow-[0_20px_50px_-14px_rgba(7,27,54,0.22)] font-sans",
+            title: "text-sm font-semibold tracking-tight text-[#071B36]",
+            description: "text-xs text-slate-500",
+            success: "!border-emerald-200 !bg-emerald-50/95 !text-[#03563E]",
+            error: "!border-rose-200 !bg-rose-50/95 !text-rose-900",
+            warning: "!border-amber-200 !bg-amber-50/95 !text-amber-900",
+            closeButton:
+              "!border-slate-200 !bg-white !text-slate-500 hover:!bg-slate-100 hover:!text-slate-800",
+          },
+        }}
+      />
     </QueryClientProvider>
   );
 }
